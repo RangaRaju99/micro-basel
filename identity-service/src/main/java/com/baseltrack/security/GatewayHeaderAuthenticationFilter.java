@@ -1,0 +1,103 @@
+package com.baseltrack.security;
+
+import com.baseltrack.util.HeaderConstants;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+
+/** Builds authentication only after verifying a signed gateway or service request. */
+@Component
+public class GatewayHeaderAuthenticationFilter extends OncePerRequestFilter {
+    private final InternalRequestSigner signer;
+    private final String serviceName;
+
+    public GatewayHeaderAuthenticationFilter(
+            InternalRequestSigner signer,
+            @Value("${spring.application.name}") String serviceName) {
+        this.signer = signer;
+        this.serviceName = serviceName;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        if (isPublic(request.getMethod(), request.getRequestURI())) {
+            chain.doFilter(request, response);
+            return;
+        }
+
+        try {
+            signer.verify(request, serviceName);
+            String username = required(request, HeaderConstants.USERNAME);
+            String userId = required(request, HeaderConstants.USER_ID);
+            String sessionId = required(request, HeaderConstants.SESSION_ID);
+            List<String> roles = values(request, HeaderConstants.ROLES);
+            List<String> permissions = values(request, HeaderConstants.PERMISSIONS);
+            List<String> bankIds = values(request, HeaderConstants.BANK_IDS);
+            if (roles.isEmpty()) {
+                throw new IllegalArgumentException("Required identity roles are missing");
+            }
+
+            GatewayPrincipal principal = new GatewayPrincipal(
+                    userId, username, roles, permissions, bankIds, sessionId);
+            List<SimpleGrantedAuthority> authorities = roles.stream()
+                    .map(role -> role.startsWith("ROLE_") ? role : "ROLE_" + role)
+                    .map(SimpleGrantedAuthority::new)
+                    .toList();
+            List<SimpleGrantedAuthority> permissionAuthorities = permissions.stream()
+                    .map(SimpleGrantedAuthority::new)
+                    .toList();
+            authorities = new java.util.ArrayList<>(authorities);
+            authorities.addAll(permissionAuthorities);
+            SecurityContextHolder.getContext().setAuthentication(
+                    new UsernamePasswordAuthenticationToken(principal, null, authorities));
+            chain.doFilter(request, response);
+        } catch (IllegalArgumentException exception) {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid internal request");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    private static boolean isPublic(String method, String path) {
+        return path.startsWith("/actuator/")
+                || path.startsWith("/v3/api-docs")
+                || path.startsWith("/swagger-ui")
+                || ("POST".equals(method) && (
+                        path.equals("/api/auth/login")
+                        || path.equals("/api/auth/refresh-token")
+                        || path.equals("/api/auth/forgot-password")
+                        || path.equals("/api/auth/reset-password/validate")
+                        || path.equals("/api/auth/reset-password")));
+    }
+
+    private static String required(HttpServletRequest request, String header) {
+        String value = request.getHeader(header);
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Missing trusted identity header");
+        }
+        return value;
+    }
+
+    private static List<String> values(HttpServletRequest request, String header) {
+        String value = request.getHeader(header);
+        if (value == null || value.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(value.split(","))
+                .map(String::trim)
+                .filter(item -> !item.isBlank())
+                .toList();
+    }
+}

@@ -1,0 +1,9 @@
+package com.baseltrack.dto.request;
+import jakarta.validation.constraints.*;
+import java.util.Map;
+public record AuditTrailRequest(@NotBlank @Size(max=100) String moduleName,
+ @NotBlank @Size(max=100) String action,
+ @NotBlank @Size(max=150) String entityName,
+ @NotBlank @Size(max=150) String entityId,
+ Map<String,Object> oldValue,
+ Map<String,Object> newValue) {}

@@ -1,0 +1,107 @@
+package com.baseltrack.config;
+
+import com.baseltrack.client.FeignErrorDecoder;
+import com.baseltrack.security.GatewayPrincipal;
+import com.baseltrack.security.InternalRequestSigner;
+import com.baseltrack.util.HeaderConstants;
+import feign.RequestInterceptor;
+import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.UUID;
+
+@Configuration
+public class FeignConfig {
+    private final InternalRequestSigner signer;
+    private final byte[] configurationSigningKey;
+    private final String serviceName;
+
+    public FeignConfig(InternalRequestSigner signer,
+                       @Value("${identity.configuration-signing-secret}") String configurationSigningSecret,
+                       @Value("${spring.application.name}") String serviceName) {
+        this.signer = signer;
+        byte[] decoded=Base64.getDecoder().decode(configurationSigningSecret);
+        if(decoded.length<32)throw new IllegalArgumentException("Identity-to-Configuration signing secret must decode to at least 32 bytes");
+        this.configurationSigningKey=decoded;
+        this.serviceName = serviceName;
+    }
+
+    @Bean
+    RequestInterceptor trustedHeaders() {
+        return template -> {
+            String correlationId = MDC.get("traceId");
+            if (correlationId == null || correlationId.isBlank()) {
+                correlationId = UUID.randomUUID().toString();
+            }
+            GatewayPrincipal principal = principal();
+            String userId = principal == null ? "service:" + serviceName : principal.userId();
+            String username = principal == null ? serviceName : principal.username();
+            String roles = principal == null ? "ROLE_SERVICE" : String.join(",", principal.roles());
+            String permissions = principal == null ? "" : String.join(",", principal.permissions());
+            String bankIds = principal == null ? "" : String.join(",", principal.bankIds());
+            String sessionId = principal == null ? "service:" + serviceName : principal.sessionId();
+            String target = template.feignTarget().name();
+            String timestamp = Long.toString(Instant.now().toEpochMilli());
+            String nonce = UUID.randomUUID().toString();
+            String signature = sign(template.method(), template.url(), template.queryLine(), target, serviceName,
+                    timestamp, nonce, userId, username, roles, permissions, bankIds, sessionId, correlationId);
+
+            removeUntrustedHeaders(template);
+            template.header(HeaderConstants.USER_ID, userId);
+            template.header(HeaderConstants.USERNAME, username);
+            template.header(HeaderConstants.ROLES, roles);
+            template.header(HeaderConstants.PERMISSIONS, permissions);
+            template.header(HeaderConstants.BANK_IDS, bankIds);
+            template.header(HeaderConstants.SESSION_ID, sessionId);
+            template.header(HeaderConstants.CORRELATION_ID, correlationId);
+            template.header(HeaderConstants.CALLER_SERVICE, serviceName);
+            template.header(HeaderConstants.INTERNAL_TARGET, target);
+            template.header(HeaderConstants.INTERNAL_TIMESTAMP, timestamp);
+            template.header(HeaderConstants.INTERNAL_NONCE, nonce);
+            template.header(HeaderConstants.INTERNAL_SIGNATURE, signature);
+        };
+    }
+
+    private String sign(String... values) {
+        try {
+            Mac mac=Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(configurationSigningKey,"HmacSHA256"));
+            for(String value:values){
+                byte[] bytes=value==null?new byte[0]:value.getBytes(StandardCharsets.UTF_8);
+                mac.update(intBytes(bytes.length));
+                mac.update(bytes);
+            }
+            return Base64.getEncoder().encodeToString(mac.doFinal());
+        } catch(Exception e){throw new IllegalStateException("Identity-to-Configuration signature unavailable",e);}
+    }
+    private static byte[] intBytes(int value){return new byte[]{(byte)(value>>>24),(byte)(value>>>16),(byte)(value>>>8),(byte)value};}
+    private static GatewayPrincipal principal() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getPrincipal() instanceof GatewayPrincipal principal
+                ? principal
+                : null;
+    }
+
+    private static void removeUntrustedHeaders(feign.RequestTemplate template) {
+        template.removeHeader(HeaderConstants.USER_ID);
+        template.removeHeader(HeaderConstants.USERNAME);
+        template.removeHeader(HeaderConstants.ROLES);
+        template.removeHeader(HeaderConstants.PERMISSIONS);
+        template.removeHeader(HeaderConstants.BANK_IDS);
+        template.removeHeader(HeaderConstants.SESSION_ID);
+        template.removeHeader(HeaderConstants.CORRELATION_ID);
+        template.removeHeader(HeaderConstants.CALLER_SERVICE);
+        template.removeHeader(HeaderConstants.INTERNAL_TARGET);
+        template.removeHeader(HeaderConstants.INTERNAL_TIMESTAMP);
+        template.removeHeader(HeaderConstants.INTERNAL_NONCE);
+        template.removeHeader(HeaderConstants.INTERNAL_SIGNATURE);
+    }
+}

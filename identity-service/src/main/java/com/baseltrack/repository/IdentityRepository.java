@@ -1,0 +1,1 @@
+package com.baseltrack.repository;import com.baseltrack.entity.IdentityRecord;import org.springframework.data.jpa.repository.JpaRepository;public interface IdentityRepository extends JpaRepository<IdentityRecord,Long>{}

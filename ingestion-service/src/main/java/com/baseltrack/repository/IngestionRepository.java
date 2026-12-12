@@ -1,0 +1,1 @@
+package com.baseltrack.repository;import com.baseltrack.entity.IngestionRecord;import org.springframework.data.jpa.repository.JpaRepository;public interface IngestionRepository extends JpaRepository<IngestionRecord,Long>{}

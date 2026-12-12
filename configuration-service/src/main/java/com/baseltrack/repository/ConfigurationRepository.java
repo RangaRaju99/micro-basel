@@ -1,0 +1,1 @@
+package com.baseltrack.repository;import com.baseltrack.entity.ConfigurationRecord;import org.springframework.data.jpa.repository.JpaRepository;public interface ConfigurationRepository extends JpaRepository<ConfigurationRecord,Long>{}

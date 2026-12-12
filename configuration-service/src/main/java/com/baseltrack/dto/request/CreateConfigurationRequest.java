@@ -1,0 +1,1 @@
+package com.baseltrack.dto.request;import jakarta.validation.constraints.*;public record CreateConfigurationRequest(@NotBlank(message="name is required")@Size(max=120,message="name must not exceed 120 characters")String name){}

@@ -1,0 +1,2 @@
+package com.baseltrack.repository; import com.baseltrack.entity.RefreshToken; import org.springframework.data.jpa.repository.*; import jakarta.persistence.LockModeType; import java.util.Optional;
+public interface RefreshTokenRepository extends JpaRepository<RefreshToken,Long>{@Lock(LockModeType.PESSIMISTIC_WRITE) Optional<RefreshToken> findByTokenHash(String tokenHash); java.util.List<RefreshToken> findBySessionId(java.util.UUID sessionId);}

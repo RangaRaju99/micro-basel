@@ -1,0 +1,1 @@
+package com.baseltrack.repository;import com.baseltrack.entity.ReportRecord;import org.springframework.data.jpa.repository.JpaRepository;public interface ReportRepository extends JpaRepository<ReportRecord,Long>{}

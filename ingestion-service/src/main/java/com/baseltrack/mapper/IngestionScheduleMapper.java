@@ -1,0 +1,21 @@
+package com.baseltrack.mapper;
+
+import com.baseltrack.dto.response.IngestionScheduleResponse;
+import com.baseltrack.entity.IngestionSchedule;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.ReportingPolicy;
+
+import java.util.List;
+
+@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+public interface IngestionScheduleMapper {
+    @Mapping(target = "feedId", source = "dataFeedId")
+    @Mapping(target = "scheduleName", ignore = true)
+    @Mapping(target = "frequency", ignore = true)
+    @Mapping(target = "executionTime", ignore = true)
+    @Mapping(target = "status", expression = "java(com.baseltrack.enums.ScheduleStatus.valueOf(schedule.getStatus()).name())")
+    IngestionScheduleResponse toResponse(IngestionSchedule schedule);
+
+    List<IngestionScheduleResponse> toResponses(List<IngestionSchedule> schedules);
+}

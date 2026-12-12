@@ -1,0 +1,16 @@
+package com.baseltrack.config;
+import io.swagger.v3.oas.models.*;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.*;
+import io.swagger.v3.oas.models.servers.Server;
+import org.springframework.context.annotation.*;
+@Configuration
+public class SwaggerConfig {
+ @Bean OpenAPI api(){
+  return new OpenAPI()
+   .info(new Info().title("BaselTrack API Gateway").description("Centralized API documentation for BaselTrack").version("1.0.0"))
+   .addServersItem(new Server().url("/").description("API Gateway"))
+   .components(new Components().addSecuritySchemes("bearerAuth",
+    new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")));
+ }
+}

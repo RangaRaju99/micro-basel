@@ -1,0 +1,16 @@
+**/target/
+**/logs/
+*.log
+*.log.gz
+.env
+!.env.example
+.idea/
+.vscode/
+*.iml
+.DS_Store
+postgres-data/
+target/
+**/target/
+logs/
+**/logs/
+*.jar

@@ -1,0 +1,17 @@
+package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
+@Entity @Table(name="approval_cases",schema="reconciliation_schema")
+public class ApprovalCase {
+ @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
+ @Column(name="investigation_id",nullable=false,unique=true) private Long investigationId;
+ @Column(nullable=false) private String status="PENDING";
+ @Column(name="actor_user_id") private Long actorUserId;
+ @Column(length=1000) private String remarks;
+ @Column(name="decided_at") private Instant decidedAt;
+ @Version private long version;
+ public Long getId(){return id;} public void setId(Long v){id=v;}
+ public Long getInvestigationId(){return investigationId;} public void setInvestigationId(Long v){investigationId=v;}
+ public String getStatus(){return status;} public void setStatus(String v){status=v;}
+ public Long getActorUserId(){return actorUserId;} public void setActorUserId(Long v){actorUserId=v;}
+ public String getRemarks(){return remarks;} public void setRemarks(String v){remarks=v;}
+ public Instant getDecidedAt(){return decidedAt;} public void setDecidedAt(Instant v){decidedAt=v;}
+}

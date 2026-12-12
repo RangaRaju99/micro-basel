@@ -1,0 +1,1 @@
+package com.baseltrack.repository;import com.baseltrack.entity.ReconciliationRecord;import org.springframework.data.jpa.repository.JpaRepository;public interface ReconciliationRepository extends JpaRepository<ReconciliationRecord,Long>{}

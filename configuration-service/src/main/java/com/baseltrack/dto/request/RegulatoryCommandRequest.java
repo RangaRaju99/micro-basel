@@ -1,0 +1,8 @@
+package com.baseltrack.dto.request;
+import jakarta.validation.constraints.Size;
+import java.util.Map;
+/** Flexible validated command envelope used where the detailed regulatory DTO is operation-specific. */
+public record RegulatoryCommandRequest(
+        @Size(max=10000, message="Remarks must not exceed 10000 characters") String remarks,
+        @Size(max=1000, message="Request data must not contain more than 1000 fields")
+        Map<String,Object> data) {}

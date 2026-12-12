@@ -1,0 +1,1 @@
+package com.baseltrack.service;import com.baseltrack.dto.request.CreateIdentityRequest;import com.baseltrack.dto.response.IdentityResponse;import java.util.List;public interface IdentityService{IdentityResponse create(CreateIdentityRequest r);IdentityResponse get(Long id);List<IdentityResponse>list();}

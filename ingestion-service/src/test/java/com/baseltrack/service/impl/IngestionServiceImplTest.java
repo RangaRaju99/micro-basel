@@ -1,0 +1,36 @@
+package com.baseltrack.service.impl;
+import com.baseltrack.dto.request.*;
+import com.baseltrack.dto.response.BulkUploadResponse;
+import com.baseltrack.entity.*;
+import com.baseltrack.exception.*;
+import com.baseltrack.mapper.*;
+import com.baseltrack.repository.*;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.mock.web.MockMultipartFile;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+@ExtendWith(MockitoExtension.class)
+class IngestionServiceImplTest {
+ @Mock SourceSystemRepository sources;@Mock DataFeedRepository feeds;@Mock IngestionScheduleRepository schedules;
+ @Mock IngestionScheduleRunRepository runs;@Mock DataSubmissionRepository submissions;@Mock SubmissionErrorRepository errors;
+ @TempDir Path temp;
+ private IngestionServiceImpl service;
+ @BeforeEach void setUp() throws Exception{service=new IngestionServiceImpl(sources,feeds,schedules,runs,submissions,errors,new SourceSystemMapperImpl(),new DataFeedMapperImpl(),new IngestionScheduleMapperImpl(),new ScheduleRunMapperImpl(),new DataSubmissionMapperImpl(),new SubmissionErrorMapperImpl(),temp.toString());}
+ @Test void sourceCodeMustBeUnique(){when(sources.findByCode("SRC")).thenReturn(Optional.of(new SourceSystem()));assertThrows(DuplicateResourceException.class,()->service.createSource(new SourceSystemRequest("SRC","Source",null,null,"ACTIVE"),List.of(), "trace"));verify(sources,never()).save(any());}
+ @Test void submissionRequiresSingleUnambiguousBank(){assertThrows(BankAccessDeniedException.class,()->service.upload(new SubmissionUploadRequest(1L,1L,LocalDate.now(),null,null),new MockMultipartFile("file","x.csv","text/csv","a,b\n1,2".getBytes()),List.of(), "trace"));assertThrows(BankAccessDeniedException.class,()->service.upload(new SubmissionUploadRequest(1L,1L,LocalDate.now(),null,null),new MockMultipartFile("file","x.csv","text/csv","a,b\n1,2".getBytes()),List.of(1L,2L), "trace")); }
+ @Test void deleteSubmissionFailsWhileProcessing(){DataSubmission d=new DataSubmission();d.setId(9L);d.setBankId(1L);d.setProcessingStatus("PROCESSING");when(submissions.findById(9L)).thenReturn(Optional.of(d));assertThrows(InvalidStateException.class,()->service.deleteSubmission(9L,List.of(1L),"trace"));verify(submissions,never()).deleteById(9L);}
+ @Test void feedRequiresActiveSource(){SourceSystem s=new SourceSystem();s.setId(1L);s.setStatus("INACTIVE");when(sources.findById(1L)).thenReturn(Optional.of(s));assertThrows(InvalidStateException.class,()->service.createFeed(new DataFeedRequest("F","Feed",1L,"REGULATORY","CSV","ACTIVE"),List.of(),"trace")); }
+ @Test void scheduleCannotExecuteWhenPaused(){IngestionSchedule s=new IngestionSchedule();s.setId(3L);s.setStatus("PAUSED");when(schedules.findById(3L)).thenReturn(Optional.of(s));assertThrows(InvalidStateException.class,()->service.executeSchedule(3L,"remarks",List.of(1L),"trace")); }
+ @Test void retryRequiresFailureAndBound(){DataSubmission d=new DataSubmission();d.setId(4L);d.setBankId(1L);d.setProcessingStatus("FAILED");d.setRetryCount(5);when(submissions.findById(4L)).thenReturn(Optional.of(d));assertThrows(InvalidStateException.class,()->service.retry(4L,"retry",List.of(1L),"trace")); }
+ @Test void archiveRejectsActiveProcessing(){DataSubmission d=new DataSubmission();d.setId(5L);d.setBankId(1L);d.setProcessingStatus("RETRYING");when(submissions.findById(5L)).thenReturn(Optional.of(d));assertThrows(InvalidStateException.class,()->service.archive(5L,"archive",List.of(1L),"trace")); }
+ @Test void bulkUploadRejectsAggregateTooLarge(){MockMultipartFile f=new MockMultipartFile("file","a.csv","text/csv",new byte[60*1024*1024]);assertThrows(InvalidRequestException.class,()->service.bulkUpload(new BulkUploadRequest(1L,1L,LocalDate.now(),null,null),List.of(f,f),List.of(1L),"trace")); }
+ @Test void bulkUploadReportsPerFileFailuresWithoutExposingExceptionMessages(){when(sources.findById(1L)).thenReturn(Optional.empty());MockMultipartFile file=new MockMultipartFile("file","private-name.csv","text/csv","a,b\n1,2".getBytes());BulkUploadResponse response=service.bulkUpload(new BulkUploadRequest(1L,1L,LocalDate.now(),null,null),List.of(file),List.of(1L),"trace");assertEquals(0,response.acceptedCount());assertEquals(1,response.failedCount());assertEquals("private-name.csv",response.failures().get(0).fileName());assertEquals("ResourceNotFoundException",response.failures().get(0).errorCode());}
+}

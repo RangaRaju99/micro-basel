@@ -1,0 +1,9 @@
+{
+  "endpointContractTests": 2178,
+  "mockitoUnitTests": 35,
+  "gatewayTests": 5,
+  "eurekaTests": 3,
+  "totalGeneratedTests": 2221,
+  "javaFiles": 214,
+  "allFiles": 286
+}

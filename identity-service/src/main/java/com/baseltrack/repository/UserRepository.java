@@ -1,0 +1,40 @@
+package com.baseltrack.repository;
+import com.baseltrack.entity.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
+public interface UserRepository extends JpaRepository<User,Long>{
+ @Lock(LockModeType.PESSIMISTIC_WRITE) Optional<User> findByUsername(String username);
+ Optional<User> findByEmail(String email);
+ boolean existsByUsername(String username);
+ boolean existsByEmail(String email);
+ Page<User> findByStatus(String status, Pageable pageable);
+ long countByStatus(String status);
+ long countByAccountLocked(boolean accountLocked);
+ @Query(value = """
+         select u.* from identity_schema.users u
+         where (:status is null or u.status = :status)
+         and (:roleId is null or exists (
+             select 1 from identity_schema.user_roles ur
+             where ur.user_id = u.id and ur.role_id = :roleId))
+         and (:bankId is null or exists (
+             select 1 from identity_schema.user_bank_access uba
+             where uba.user_id = u.id and uba.bank_id = :bankId and uba.status = 'ACTIVE'))
+         """, countQuery = """
+         select count(*) from identity_schema.users u
+         where (:status is null or u.status = :status)
+         and (:roleId is null or exists (
+             select 1 from identity_schema.user_roles ur
+             where ur.user_id = u.id and ur.role_id = :roleId))
+         and (:bankId is null or exists (
+             select 1 from identity_schema.user_bank_access uba
+             where uba.user_id = u.id and uba.bank_id = :bankId and uba.status = 'ACTIVE'))
+         """, nativeQuery = true)
+ Page<User> search(@Param("roleId") Long roleId, @Param("bankId") Long bankId,
+                  @Param("status") String status, Pageable pageable);
+}

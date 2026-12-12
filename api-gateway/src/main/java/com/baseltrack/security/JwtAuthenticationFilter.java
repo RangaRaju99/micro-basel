@@ -1,0 +1,242 @@
+package com.baseltrack.security;
+
+import com.baseltrack.client.SessionVerificationClient;
+import com.baseltrack.dto.response.SessionValidationResponse;
+import com.baseltrack.util.GatewayResponseUtil;
+import com.baseltrack.util.HeaderConstants;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.jsonwebtoken.Claims;
+import org.springframework.cloud.gateway.route.Route;
+import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.ReactiveSecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebFilter;
+import org.springframework.web.server.WebFilterChain;
+import reactor.core.publisher.Mono;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+@Component
+public class JwtAuthenticationFilter implements WebFilter {
+    private final JwtService jwt;
+    private final TargetedInternalRequestSigner signer;
+    private final SessionVerificationClient sessionVerification;
+    private final ObjectMapper objectMapper;
+
+    public JwtAuthenticationFilter(
+            JwtService jwt,
+            TargetedInternalRequestSigner signer,
+            SessionVerificationClient sessionVerification,
+            ObjectMapper objectMapper) {
+        this.jwt = jwt;
+        this.signer = signer;
+        this.sessionVerification = sessionVerification;
+        this.objectMapper = objectMapper;
+    }
+
+    @Override
+    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+        String authorization = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        if (authorization == null) {
+            if (isPublic(exchange)) {
+                return continueWithoutAuthentication(exchange, chain);
+            }
+            return unauthorized(exchange, "Authentication is required");
+        }
+        if (!authorization.startsWith("Bearer ")) {
+            return unauthorized(exchange, "Authentication is required");
+        }
+
+        Claims claims;
+        try {
+            claims = jwt.validate(authorization.substring(7));
+        } catch (Exception exception) {
+            return unauthorized(exchange, "Authentication is invalid or expired");
+        }
+
+        String correlationId = correlationId(exchange);
+        if (correlationId == null) {
+            return GatewayResponseUtil.error(exchange, objectMapper, HttpStatus.BAD_REQUEST,
+                    "INVALID_REQUEST", "Invalid correlation identifier");
+        }
+
+        String userId = String.valueOf(claims.get("userId"));
+        String username = claims.getSubject();
+        String sessionId = String.valueOf(claims.get("sessionId"));
+        String roles = String.join(",", normalizedList(claims, "roles"));
+        String permissions = String.join(",", normalizedList(claims, "permissions"));
+        String bankIds = String.join(",", normalizedList(claims, "bankIds"));
+
+        return sessionVerification.verify(
+                        userId, username, roles, permissions, bankIds, sessionId, correlationId)
+                .flatMap(validation -> {
+                    if (!validation.valid()
+                            || !userId.equals(String.valueOf(validation.userId()))
+                            || !sessionId.equals(String.valueOf(validation.sessionId()))) {
+                        return unauthorized(exchange, "Session is expired or revoked");
+                    }
+                    return continueWithAuthentication(
+                            exchange, chain, correlationId, validation);
+                })
+                .onErrorResume(exception -> {
+                    if (exception instanceof java.util.concurrent.TimeoutException) {
+                        return GatewayResponseUtil.error(exchange, objectMapper,
+                                HttpStatus.GATEWAY_TIMEOUT, "DOWNSTREAM_TIMEOUT",
+                                "Authentication verification timed out");
+                    }
+                    return GatewayResponseUtil.error(exchange, objectMapper,
+                            HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE",
+                            "Authentication verification is temporarily unavailable");
+                });
+    }
+
+    private Mono<Void> continueWithoutAuthentication(
+            ServerWebExchange exchange, WebFilterChain chain) {
+        String correlationId = correlationId(exchange);
+        if (correlationId == null) {
+            return GatewayResponseUtil.error(exchange, objectMapper, HttpStatus.BAD_REQUEST,
+                    "INVALID_REQUEST", "Invalid correlation identifier");
+        }
+        return chain.filter(sign(exchange, correlationId, "", "", "", "", "", "", ""));
+    }
+
+    private Mono<Void> continueWithAuthentication(
+            ServerWebExchange exchange,
+            WebFilterChain chain,
+            String correlationId,
+            SessionValidationResponse validation) {
+        List<String> roles = validation.role() == null || validation.role().isBlank()
+                ? List.of() : List.of(validation.role());
+        List<String> permissions = validation.permissions() == null
+                ? List.of() : validation.permissions();
+        List<String> bankIds = validation.bankIds() == null
+                ? List.of() : validation.bankIds();
+        String userId = String.valueOf(validation.userId());
+        String username = validation.username();
+        String sessionId = String.valueOf(validation.sessionId());
+        String roleValue = String.join(",", roles);
+        String permissionValue = String.join(",", permissions);
+        String bankValue = String.join(",", bankIds);
+
+        ServerWebExchange mutated = sign(
+                exchange, correlationId, userId, username, roleValue,
+                permissionValue, bankValue, sessionId, validation.role());
+        List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+        roles.forEach(role -> authorities.add(new SimpleGrantedAuthority(
+                role.startsWith("ROLE_") ? role : "ROLE_" + role)));
+        permissions.forEach(permission -> authorities.add(
+                new SimpleGrantedAuthority(permission)));
+        var authentication = new UsernamePasswordAuthenticationToken(
+                username, null, authorities);
+        return chain.filter(mutated)
+                .contextWrite(ReactiveSecurityContextHolder.withAuthentication(authentication));
+    }
+
+    private ServerWebExchange sign(
+            ServerWebExchange exchange,
+            String correlationId,
+            String userId,
+            String username,
+            String roles,
+            String permissions,
+            String bankIds,
+            String sessionId,
+            String role) {
+        String timestamp = Long.toString(Instant.now().toEpochMilli());
+        String nonce = UUID.randomUUID().toString();
+        String target = target(exchange);
+        String signature = signer.sign(target,
+                exchange.getRequest().getMethod().name(),
+                exchange.getRequest().getURI().getRawPath(),
+                exchange.getRequest().getURI().getRawQuery(),
+                target,
+                "api-gateway",
+                timestamp,
+                nonce,
+                userId,
+                username,
+                roles,
+                permissions,
+                bankIds,
+                sessionId,
+                correlationId);
+        return exchange.mutate().request(request -> request.headers(headers -> {
+            removeUntrustedHeaders(headers);
+            headers.set(HeaderConstants.CORRELATION_ID, correlationId);
+            headers.set(HeaderConstants.CALLER_SERVICE, "api-gateway");
+            headers.set(HeaderConstants.INTERNAL_TARGET, target);
+            headers.set(HeaderConstants.INTERNAL_TIMESTAMP, timestamp);
+            headers.set(HeaderConstants.INTERNAL_NONCE, nonce);
+            headers.set(HeaderConstants.INTERNAL_SIGNATURE, signature);
+            if (!userId.isBlank()) {
+                headers.set(HeaderConstants.USER_ID, userId);
+                headers.set(HeaderConstants.USERNAME, username);
+                headers.set(HeaderConstants.ROLES, roles);
+                headers.set(HeaderConstants.PERMISSIONS, permissions);
+                headers.set(HeaderConstants.BANK_IDS, bankIds);
+                headers.set(HeaderConstants.SESSION_ID, sessionId);
+            }
+        })).build();
+    }
+
+    private Mono<Void> unauthorized(ServerWebExchange exchange, String message) {
+        return GatewayResponseUtil.error(exchange, objectMapper, HttpStatus.UNAUTHORIZED,
+                "AUTHENTICATION_REQUIRED", message);
+    }
+
+    private String correlationId(ServerWebExchange exchange) {
+        String value = exchange.getRequest().getHeaders()
+                .getFirst(HeaderConstants.CORRELATION_ID);
+        if (value == null || value.isBlank()) {
+            return UUID.randomUUID().toString();
+        }
+        return value.matches("[A-Za-z0-9._:-]{1,128}") ? value : null;
+    }
+
+    private static boolean isPublic(ServerWebExchange exchange) {
+        String path = exchange.getRequest().getURI().getRawPath();
+        String method = exchange.getRequest().getMethod().name();
+        return "POST".equals(method) && (
+                path.equals("/api/auth/login")
+                        || path.equals("/api/auth/refresh-token")
+                        || path.equals("/api/auth/forgot-password")
+                        || path.equals("/api/auth/reset-password/validate")
+                        || path.equals("/api/auth/reset-password"));
+    }
+
+    private static List<String> normalizedList(Claims claims, String name) {
+        Object value = claims.get(name);
+        if (!(value instanceof List<?> values)) {
+            return List.of();
+        }
+        return values.stream().map(Object::toString).toList();
+    }
+
+    private static String target(ServerWebExchange exchange) {
+        Route route = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
+        return route == null ? "unknown" : route.getId().replace("-docs", "");
+    }
+
+    private static void removeUntrustedHeaders(HttpHeaders headers) {
+        headers.remove(HttpHeaders.AUTHORIZATION);
+        headers.remove(HeaderConstants.USER_ID);
+        headers.remove(HeaderConstants.USERNAME);
+        headers.remove(HeaderConstants.ROLES);
+        headers.remove(HeaderConstants.PERMISSIONS);
+        headers.remove(HeaderConstants.BANK_IDS);
+        headers.remove(HeaderConstants.SESSION_ID);
+        headers.remove(HeaderConstants.CALLER_SERVICE);
+        headers.remove(HeaderConstants.INTERNAL_TARGET);
+        headers.remove(HeaderConstants.INTERNAL_TIMESTAMP);
+        headers.remove(HeaderConstants.INTERNAL_NONCE);
+        headers.remove(HeaderConstants.INTERNAL_SIGNATURE);
+    }
+}

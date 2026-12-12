@@ -1,0 +1,65 @@
+package com.baseltrack.filter;
+
+import com.baseltrack.util.HeaderConstants;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class CorrelationIdFilter extends OncePerRequestFilter {
+    private static final Logger log = LoggerFactory.getLogger(CorrelationIdFilter.class);
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String supplied = request.getHeader(HeaderConstants.CORRELATION_ID);
+        String traceId = valid(supplied) ? supplied : UUID.randomUUID().toString();
+        String previous = MDC.get("traceId");
+        long startedAt = System.nanoTime();
+        MDC.put("traceId", traceId);
+        response.setHeader(HeaderConstants.CORRELATION_ID, traceId);
+
+        if (supplied != null && !valid(supplied)) {
+            log.warn("REQUEST_REJECTED reason=INVALID_CORRELATION_ID method={} path={}",
+                    request.getMethod(), request.getRequestURI());
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid correlation id");
+            restore(previous);
+            return;
+        }
+
+        log.debug("REQUEST_STARTED method={} path={}", request.getMethod(), request.getRequestURI());
+        try {
+            chain.doFilter(request, response);
+        } finally {
+            long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
+            log.info("REQUEST_COMPLETED method={} path={} status={} durationMs={}",
+                    request.getMethod(), request.getRequestURI(), response.getStatus(), durationMs);
+            restore(previous);
+        }
+    }
+
+    private static boolean valid(String value) {
+        return value != null && !value.isBlank() && value.matches("[A-Za-z0-9._:-]{1,128}");
+    }
+
+    private static void restore(String previous) {
+        if (previous == null) {
+            MDC.remove("traceId");
+        } else {
+            MDC.put("traceId", previous);
+        }
+    }
+}

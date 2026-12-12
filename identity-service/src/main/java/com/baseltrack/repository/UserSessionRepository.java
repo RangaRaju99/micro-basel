@@ -1,0 +1,2 @@
+package com.baseltrack.repository; import com.baseltrack.entity.UserSession; import org.springframework.data.jpa.repository.JpaRepository; import java.util.*;
+public interface UserSessionRepository extends JpaRepository<UserSession,Long>{Optional<UserSession> findBySessionId(UUID sessionId); List<UserSession> findByUserIdAndStatus(Long userId,String status); List<UserSession> findByUserId(Long userId);}

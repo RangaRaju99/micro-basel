@@ -1,0 +1,1 @@
+package com.baseltrack.entity;import jakarta.persistence.*;@Entity @Table(name="logins")public class Login{@Id @GeneratedValue(strategy=GenerationType.IDENTITY)private Long id;public Long getId(){return id;}}
