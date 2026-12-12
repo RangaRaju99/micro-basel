@@ -28,3 +28,12 @@ CREATE TABLE IF NOT EXISTS configuration_schema.audit_trails (
     entity_name VARCHAR(150) NOT NULL, entity_id VARCHAR(150) NOT NULL,
     old_value TEXT, new_value TEXT, trace_id VARCHAR(128), created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS configuration_schema.configuration_records (
+    id BIGSERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL, status VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+CREATE TABLE IF NOT EXISTS configuration_schema.regulatory_records (
+    id BIGSERIAL PRIMARY KEY, resource_type VARCHAR(255) NOT NULL, operation VARCHAR(255) NOT NULL,
+    status VARCHAR(255) NOT NULL, created_by VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL, payload TEXT
+);

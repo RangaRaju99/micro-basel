@@ -1,36 +1,20 @@
 # API Traceability Matrix
 
-## Phase 15 final service reconciliation
+> **Historical inventory warning:** The per-route classifications below were captured before the
+> subsequent service-domain and security changes. Their `Implementation`, `Security`, `Validation`,
+> and `Missing requirements` values are not current verification and must not be used to assess
+> present behavior. The 242 count is a documented route-position inventory, not a live generated
+> OpenAPI operation count or proof of end-to-end behavior.
+>
+> For the current source-level Gateway permission matcher, see
+> [GATEWAY_AUTHORIZATION_MATRIX.md](GATEWAY_AUTHORIZATION_MATRIX.md). Runtime routing, downstream
+> authorization, generated OpenAPI, database behavior, and Swagger end-to-end checks remain
+> unverified unless separately reported as such.
 
-All 242 route positions are mapped. Source-level reconciliation: 240 implemented, 1 partial and 1 blocked at the current code-verification level. The blocked/partial classifications do not imply missing mappings; Notification attachment download and external delivery remain the local runtime blockers. Live PostgreSQL and distributed integrations remain outside the verified scope.
+## Legacy phase snapshots
 
-## Phase 16 integration reconciliation
-
-The public API reconciliation remains unchanged: 242 mapped and 240 source-level implemented, with Notification attachment/external delivery remaining partial and blocked. The only completed authenticated business Feign relationship is Identity audit delivery to Configuration. The remaining proposed Feign relationships and live outbox delivery are runtime-blocked.
-
-## Phase 17 OpenAPI reconciliation
-
-All seven business services now contain centralized-compatible Swagger configurations and Gateway-relative server URLs. The 242 public route positions remain mapped; actual generated OpenAPI JSON and live runtime operation counts remain blocked by unavailable PostgreSQL and distributed services.
-
-## Phase 14 Reporting Service status
-
-All 41 `REPORTING-01` through `REPORTING-41` route positions use dedicated Reporting controllers and repository-backed `ReportServiceImpl` operations. Report generation, exports and external submission remain blocked or partial until approved templates, calculation approval lineage and filing mechanisms are available.
-
-## Phase 13 Calculation Service status
-
-All 31 `CALCULATION-01` through `CALCULATION-31` routes use a dedicated `CalculationApiController` and `CalculationServiceImpl`. Explicitly supplied financial values use BigDecimal and HALF_UP 12-scale rounding. Missing values are rejected. Regulatory risk weights, capital requirements, liquidity factors, leverage thresholds and full orchestration remain blocked without approved specifications.
-
-## Phase 12 Reconciliation Service status
-
-The 38 `RECONCILIATION-01` through `RECONCILIATION-38` routes now use a dedicated `ReconciliationApiController` and repository-backed `ReconciliationServiceImpl` domain operations. Rule expression evaluation and BigDecimal reconciliation calculations are source-implemented. External DQ evidence, approved matching keys, malware status, live PostgreSQL, and downstream readiness approval remain explicitly blocked.
-
-## Phase 11 Ingestion Service status
-
-All 35 `INGESTION-01` through `INGESTION-35` routes now have separate module controllers and repository-backed service operations. Source-system, feed, schedule, submission, run-history, dashboard, download, bulk-upload, retry, archival, and source-feed mapping routes are compiled and covered by safe regression tests.
-
-Status is `IMPLEMENTED / BLOCKED-RUNTIME` where the route has a complete local implementation but depends on unavailable live PostgreSQL, external source connectors, or malware scanning. The external DQ handoff remains pending for Phase 12.
-
-All 242 routes are mapped, but none satisfies the complete domain flow. `PARTIAL` means route-level implementation only; `INCORRECT` identifies the contradictory identity authentication flow.
+The phase snapshots and route-level table below are retained as historical traceability input.
+Do not treat their old implementation status claims as current facts.
 
 | API ID | Service | API name | Method | Endpoint | Controller | Service implementation | Repository / Feign | Validation | Security | Swagger | Test | Implementation | Verification | Missing requirements |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|

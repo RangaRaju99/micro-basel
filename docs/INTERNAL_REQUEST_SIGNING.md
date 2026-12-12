@@ -1,9 +1,11 @@
 # Internal Request Signing
 
-The gateway uses a distinct Base64 key for every receiver. It signs method, path, query string,
+Each active caller-to-target relationship receives a distinct HMAC-SHA256 key derived from
+`BASELTRACK_SECRET` using an HKDF context containing the exact environment-variable name. The
+master secret is never exported to an application process. The gateway signs method, path, query string,
 target, caller, timestamp, nonce, user ID, username, roles, permissions, banks, session ID, and
 correlation ID. Receiver verification uses constant-time comparison, timestamp freshness, target
 binding, and nonce replay protection.
 
-The signing key is never `JWT_SECRET`. Key values are supplied through environment variables and
-must not be committed.
+Internal signing keys are never `JWT_SECRET`. The PowerShell loader injects only keys required by
+the selected service; values must not be committed or logged.

@@ -126,3 +126,12 @@ Status: complete.
 - Start services in dependency order.
 - Verify PostgreSQL, Eureka, gateway, Swagger, workflows, logout/revocation and health.
 - Record actual results without fabrication.
+
+## Phase 22 — Employee-based regulatory workflows
+
+Status: in progress. Preserve Reconciliation 21R1 and Calculation 21R2; remaining Phase 21 work
+stays deferred. Phase 22 work is limited to behavior supported by approved contracts and data.
+Financial policy, employee emails/bank assignments, role-permission mappings, and ambiguous
+workflow ownership must be supplied or remain blocked.
+
+Completed groundwork and blockers are tracked in `docs/PHASE_22_IMPLEMENTATION_REPORT.md`.

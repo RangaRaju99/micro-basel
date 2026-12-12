@@ -2,12 +2,16 @@
 
 | Service | Required database and signing variables |
 |---|---|
-| Eureka | `EUREKA_USERNAME`, `EUREKA_PASSWORD`, `EUREKA_URL`, `EUREKA_HOST` |
-| Gateway | `JWT_SECRET`, `JWT_*`, `CORS_ALLOWED_ORIGINS`, seven `GATEWAY_TO_*` keys |
-| Identity | `IDENTITY_DB_USERNAME/PASSWORD`, `DB_URL`, JWT values, `GATEWAY_TO_IDENTITY_SIGNING_KEY` |
-| Configuration | `CONFIGURATION_DB_USERNAME/PASSWORD`, `DB_URL`, `GATEWAY_TO_CONFIGURATION_SIGNING_KEY` |
-| Ingestion | `INGESTION_DB_USERNAME/PASSWORD`, `DB_URL`, `GATEWAY_TO_INGESTION_SIGNING_KEY` |
-| Calculation | `CALCULATION_DB_USERNAME/PASSWORD`, `DB_URL`, `GATEWAY_TO_CALCULATION_SIGNING_KEY`, `CALCULATION_TO_RECONCILIATION_SIGNING_KEY` |
-| Reconciliation | `RECONCILIATION_DB_USERNAME/PASSWORD`, `DB_URL`, `GATEWAY_TO_RECONCILIATION_SIGNING_KEY` |
-| Reporting | `REPORTING_DB_USERNAME/PASSWORD`, `DB_URL`, `GATEWAY_TO_REPORTING_SIGNING_KEY` |
-| Notification | `NOTIFICATION_DB_USERNAME/PASSWORD`, `DB_URL`, `GATEWAY_TO_NOTIFICATION_SIGNING_KEY` |
+| Eureka | `EUREKA_URL`, `EUREKA_HOST`; optional local security variables only when explicitly enabled |
+| Gateway | Derived `JWT_SECRET`, JWT settings, `CORS_ALLOWED_ORIGINS`, seven gateway target keys |
+| Identity | Shared `DB_USERNAME/PASSWORD`, `DB_URL`, derived `JWT_SECRET`, gateway inbound and Configuration outbound signing keys |
+| Configuration | Shared `DB_USERNAME/PASSWORD`, `DB_URL`, gateway inbound and Identity caller signing keys |
+| Ingestion | Shared `DB_USERNAME/PASSWORD`, `DB_URL`, gateway inbound signing key |
+| Calculation | Shared `DB_USERNAME/PASSWORD`, `DB_URL`, gateway inbound and Reconciliation outbound signing keys |
+| Reconciliation | Shared `DB_USERNAME/PASSWORD`, `DB_URL`, gateway inbound and Calculation caller signing keys |
+| Reporting | Shared `DB_USERNAME/PASSWORD`, `DB_URL`, gateway inbound signing key |
+| Notification | Shared `DB_USERNAME/PASSWORD`, `DB_URL`, gateway inbound signing key |
+
+`BASELTRACK_SECRET` is read only by `scripts/load-env.ps1`; it is never set in an application process.
+The loader derives distinct HKDF-SHA256 keys and exposes only the key set required by the selected
+service. JWT key material is sent only to Identity and the API Gateway.

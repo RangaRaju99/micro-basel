@@ -73,3 +73,15 @@ CREATE TABLE IF NOT EXISTS identity_schema.user_profiles (
     id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL UNIQUE REFERENCES identity_schema.users(id) ON DELETE CASCADE,
     display_name VARCHAR(200), timezone VARCHAR(100), locale VARCHAR(20), updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS identity_schema.identity_records (
+    id BIGSERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL, status VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+CREATE TABLE IF NOT EXISTS identity_schema.logins (
+    id BIGSERIAL PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS identity_schema.regulatory_records (
+    id BIGSERIAL PRIMARY KEY, resource_type VARCHAR(255) NOT NULL, operation VARCHAR(255) NOT NULL,
+    status VARCHAR(255) NOT NULL, created_by VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL, payload TEXT
+);

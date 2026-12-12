@@ -2,7 +2,8 @@ package com.baseltrack.config;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -10,12 +11,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {
-        "eureka.security.username=registry",
-        "eureka.security.password=registry-password"
-})
+@SpringBootTest(properties = "eureka.security.enabled=false")
 class SecurityConfigTest {
     @Autowired
     private WebApplicationContext context;
@@ -32,13 +32,9 @@ class SecurityConfigTest {
     }
 
     @Test
-    void registryRequiresAuthentication() throws Exception {
-        mvc().perform(get("/eureka/apps")).andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    @WithMockUser(roles = "REGISTRY")
-    void authenticatedRegistryUserIsAllowed() throws Exception {
-        mvc().perform(get("/")).andExpect(status().isOk());
+    void localRegistryDoesNotChallengeMissingCredentials() throws Exception {
+        var result = mvc().perform(get("/eureka/apps")).andReturn();
+        assertNotEquals(HttpStatus.UNAUTHORIZED.value(), result.getResponse().getStatus());
+        assertNull(result.getResponse().getHeader(HttpHeaders.WWW_AUTHENTICATE));
     }
 }

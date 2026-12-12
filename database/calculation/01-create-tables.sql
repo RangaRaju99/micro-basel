@@ -44,3 +44,8 @@ CREATE TABLE IF NOT EXISTS calculation_schema.calculation_snapshots (
     snapshot_reference VARCHAR(255) NOT NULL, content_hash VARCHAR(64) NOT NULL,
     created_by BIGINT, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS calculation_schema.regulatory_records (
+    id BIGSERIAL PRIMARY KEY, resource_type VARCHAR(255) NOT NULL, operation VARCHAR(255) NOT NULL,
+    status VARCHAR(255) NOT NULL, created_by VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL, payload TEXT
+);

@@ -32,3 +32,12 @@ CREATE TABLE IF NOT EXISTS ingestion_schema.submission_errors (
     row_number INTEGER, field_name VARCHAR(150), error_code VARCHAR(100) NOT NULL,
     message VARCHAR(1000) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS ingestion_schema.ingestion_records (
+    id BIGSERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL, status VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ingestion_schema.regulatory_records (
+    id BIGSERIAL PRIMARY KEY, resource_type VARCHAR(255) NOT NULL, operation VARCHAR(255) NOT NULL,
+    status VARCHAR(255) NOT NULL, created_by VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL, payload TEXT
+);

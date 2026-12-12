@@ -111,6 +111,19 @@ class CalculationControllerContractTest {
     }
 
     @Test
+    void calculationApprovalsRequireDedicatedPermission() {
+        int guardedApprovals = 0;
+        for (Method method : CalculationApprovalController.class.getDeclaredMethods()) {
+            if (method.isAnnotationPresent(PostMapping.class)) {
+                assertEquals("hasAuthority('CALCULATION_APPROVE')",
+                        method.getAnnotation(PreAuthorize.class).value());
+                guardedApprovals++;
+            }
+        }
+        assertEquals(2, guardedApprovals);
+    }
+
+    @Test
     void businessServicesDoNotExposeGenericMapDispatchers() {
         for (Class<?> service : SERVICES) {
             for (Method method : service.getDeclaredMethods()) {

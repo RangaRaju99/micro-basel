@@ -39,3 +39,12 @@ CREATE TABLE IF NOT EXISTS notification_schema.notifications (
     related_entity VARCHAR(100), related_entity_id VARCHAR(100), status VARCHAR(30) NOT NULL DEFAULT 'UNREAD',
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, read_at TIMESTAMPTZ
 );
+CREATE TABLE IF NOT EXISTS notification_schema.notification_records (
+    id BIGSERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL, status VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+CREATE TABLE IF NOT EXISTS notification_schema.regulatory_records (
+    id BIGSERIAL PRIMARY KEY, resource_type VARCHAR(255) NOT NULL, operation VARCHAR(255) NOT NULL,
+    status VARCHAR(255) NOT NULL, created_by VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL, payload TEXT
+);

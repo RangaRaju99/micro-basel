@@ -57,6 +57,8 @@
     </dependencyManagement>
 
     <build>
+        <outputDirectory>${project.build.directory}/maven-build/classes</outputDirectory>
+        <testOutputDirectory>${project.build.directory}/maven-build/test-classes</testOutputDirectory>
         <pluginManagement>
             <plugins>
                 <plugin>
@@ -64,6 +66,7 @@
                     <artifactId>maven-compiler-plugin</artifactId>
                     <version>${maven-compiler-plugin.version}</version>
                     <configuration>
+                        <generatedSourcesDirectory>${project.build.directory}/maven-build/generated-sources/annotations</generatedSourcesDirectory>
                         <annotationProcessorPaths>
                             <path>
                                 <groupId>org.mapstruct</groupId>

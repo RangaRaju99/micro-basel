@@ -44,11 +44,11 @@ public class JwtAuthenticationFilter implements WebFilter {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+        if (isPublic(exchange)) {
+            return continueWithoutAuthentication(exchange, chain);
+        }
         String authorization = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
         if (authorization == null) {
-            if (isPublic(exchange)) {
-                return continueWithoutAuthentication(exchange, chain);
-            }
             return unauthorized(exchange, "Authentication is required");
         }
         if (!authorization.startsWith("Bearer ")) {
@@ -105,7 +105,12 @@ public class JwtAuthenticationFilter implements WebFilter {
             return GatewayResponseUtil.error(exchange, objectMapper, HttpStatus.BAD_REQUEST,
                     "INVALID_REQUEST", "Invalid correlation identifier");
         }
-        return chain.filter(sign(exchange, correlationId, "", "", "", "", "", "", ""));
+        ServerWebExchange publicExchange = exchange.mutate().request(request ->
+                request.headers(headers -> {
+                    removeUntrustedHeaders(headers);
+                    headers.set(HeaderConstants.CORRELATION_ID, correlationId);
+                })).build();
+        return chain.filter(publicExchange);
     }
 
     private Mono<Void> continueWithAuthentication(
@@ -204,12 +209,16 @@ public class JwtAuthenticationFilter implements WebFilter {
     private static boolean isPublic(ServerWebExchange exchange) {
         String path = exchange.getRequest().getURI().getRawPath();
         String method = exchange.getRequest().getMethod().name();
-        return "POST".equals(method) && (
+        return path.startsWith("/actuator/")
+                || path.startsWith("/swagger-ui")
+                || path.startsWith("/v3/api-docs")
+                || path.matches("/[a-z0-9-]+/v3/api-docs")
+                || ("POST".equals(method) && (
                 path.equals("/api/auth/login")
                         || path.equals("/api/auth/refresh-token")
                         || path.equals("/api/auth/forgot-password")
                         || path.equals("/api/auth/reset-password/validate")
-                        || path.equals("/api/auth/reset-password"));
+                        || path.equals("/api/auth/reset-password")));
     }
 
     private static List<String> normalizedList(Claims claims, String name) {

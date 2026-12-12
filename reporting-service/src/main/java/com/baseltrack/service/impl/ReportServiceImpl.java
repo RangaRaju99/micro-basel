@@ -26,7 +26,7 @@ public class ReportServiceImpl implements ReportService {
  @Override public ReportResponse create(CreateReportRequest r){return reportRecordMapper.toResponse(legacy.save(reportRecordMapper.toEntity(r)));}
  @Override public ReportResponse get(Long id){return legacy.findById(id).map(reportRecordMapper::toResponse).orElseThrow(()->new ResourceNotFoundException("Report not found"));}
  @Override public List<ReportResponse> list(){return reportRecordMapper.toResponses(legacy.findAll());}
- @Override @PreAuthorize("isAuthenticated()") public Map<String,Object> execute(String method,String path,Map<String,String> variables,Map<String,Object> body,List<Long> bankIds,String actor,String trace){
+ @Override @PreAuthorize("@reportAuthorizationGuard.isAllowed(#p0, #p1, authentication)") public Map<String,Object> execute(String method,String path,Map<String,String> variables,Map<String,Object> body,List<Long> bankIds,String actor,String trace){
   Map<String,Object>b=body==null?Map.of():body;Long bank=uniqueBank(bankIds);
   if(path.startsWith("/api/report-requests"))return reportRequests(method,path,variables,b,bank,actor);
   if(path.startsWith("/api/report-templates"))return templates(method,path,variables,b,bank,actor);

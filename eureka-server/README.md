@@ -1,11 +1,9 @@
 # Eureka Server
 
-Start with environment-only credentials:
+Local development does not require Eureka credentials:
 
 ```powershell
-$env:EUREKA_USERNAME='registry'
-$env:EUREKA_PASSWORD='replace-with-a-secure-value'
-mvn spring-boot:run
+..\scripts\start-eureka.ps1
 ```
 
 Dashboard: `http://localhost:8761/`
@@ -14,4 +12,5 @@ Health: `http://localhost:8761/actuator/health`
 
 Registry: `http://localhost:8761/eureka/apps`
 
-Use a secure transport outside restricted local development. Do not commit credentials.
+Registry authentication can be enabled explicitly with `EUREKA_SECURITY_ENABLED=true` and private
+`EUREKA_USERNAME` / `EUREKA_PASSWORD` values. Restrict the local registry to a trusted network.

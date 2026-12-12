@@ -1,6 +1,8 @@
 # Internal Signing Key Matrix
 
-Only separate caller-to-target keys are supported for inter-service communication.
+Only separate caller-to-target keys are used for configured inter-service communication. The
+local loader derives each active key from `BASELTRACK_SECRET` with a distinct HKDF context label;
+the master itself is never given to an application process.
 
 | Caller | Target | Environment variable |
 |---|---|---|
@@ -12,19 +14,10 @@ Only separate caller-to-target keys are supported for inter-service communicatio
 | API Gateway | Reporting | `GATEWAY_TO_REPORTING_SIGNING_KEY` |
 | API Gateway | Notification | `GATEWAY_TO_NOTIFICATION_SIGNING_KEY` |
 | Identity | Configuration | `IDENTITY_TO_CONFIGURATION_SIGNING_KEY` |
-| Ingestion | Configuration | `INGESTION_TO_CONFIGURATION_SIGNING_KEY` |
-| Reconciliation | Ingestion | `RECONCILIATION_TO_INGESTION_SIGNING_KEY` |
-| Reconciliation | Configuration | `RECONCILIATION_TO_CONFIGURATION_SIGNING_KEY` |
 | Calculation | Reconciliation | `CALCULATION_TO_RECONCILIATION_SIGNING_KEY` |
-| Calculation | Configuration | `CALCULATION_TO_CONFIGURATION_SIGNING_KEY` |
-| Reporting | Calculation | `REPORTING_TO_CALCULATION_SIGNING_KEY` |
-| Reporting | Reconciliation | `REPORTING_TO_RECONCILIATION_SIGNING_KEY` |
-| Reporting | Configuration | `REPORTING_TO_CONFIGURATION_SIGNING_KEY` |
-| Reporting | Notification | `REPORTING_TO_NOTIFICATION_SIGNING_KEY` |
-| Notification | Reporting | `NOTIFICATION_TO_REPORTING_SIGNING_KEY` |
-| Notification | Configuration | `NOTIFICATION_TO_CONFIGURATION_SIGNING_KEY` |
 
-`JWT_SECRET` is never used for these keys.
+Only the nine rows above are currently configured. Other proposed caller/target relationships are
+not injected until an implementation actually uses them. `JWT_SECRET` is never reused for these keys.
 
 Calculation uses two distinct relationships:
 

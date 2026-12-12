@@ -2,16 +2,19 @@
 
 ## Database
 
-- Missing: DB_URL and complete service-specific credentials.
-- Locally resolvable: no; credentials and approved access are required.
-- Current behavior: startup remains blocked without live schema verification.
-- No mutation was performed.
+- PostgreSQL connectivity and the approved schema initialization are verified read-only after the
+  authorized migration. Seven schemas and 80 tables exist; 103 permission rows are present (101
+  active). No employees, banks, role grants, or database grants were created.
+- The configured application account is the `postgres` superuser; this is a local-only risk.
+- Hibernate `ddl-auto=validate` passed during startup for all seven business services.
 
 ## Eureka
 
 - Source is locally implemented and standalone tests pass.
-- Runtime launch was unconfirmed.
-- Missing live HTTP verification.
+- Eureka is healthy and ready on port 8761 (PID 2996); all eight clients are registered `UP`.
+- All eight health/readiness checks are `UP`; Gateway Swagger and seven OpenAPI definitions return
+  HTTP 200.
+- Authenticated API workflows remain blocked pending approved employees, banks, and role grants.
 
 ## Feign and outbox
 
@@ -31,7 +34,8 @@
 
 ## Testing
 
-- 2,335 tests pass.
-- Line coverage: 29.88%.
-- Branch coverage: 18.69%.
+- Latest full-reactor tests passed with no failures, errors, or skips; see the Phase 22 report for
+  the current count.
+- Line coverage: 42.98%.
+- Branch coverage: 25.62%.
 - Mandatory 95/90 targets are unmet.

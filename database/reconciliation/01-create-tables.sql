@@ -66,3 +66,12 @@ CREATE TABLE IF NOT EXISTS reconciliation_schema.approval_cases (
     status VARCHAR(30) NOT NULL DEFAULT 'PENDING', actor_user_id BIGINT,
     remarks VARCHAR(1000), decided_at TIMESTAMPTZ, version BIGINT NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS reconciliation_schema.reconciliation_records (
+    id BIGSERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL, status VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reconciliation_schema.regulatory_records (
+    id BIGSERIAL PRIMARY KEY, resource_type VARCHAR(255) NOT NULL, operation VARCHAR(255) NOT NULL,
+    status VARCHAR(255) NOT NULL, created_by VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL, payload TEXT
+);

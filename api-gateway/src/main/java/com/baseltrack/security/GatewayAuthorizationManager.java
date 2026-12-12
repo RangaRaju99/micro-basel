@@ -70,6 +70,7 @@ public class GatewayAuthorizationManager
         if (matches(method, path, "GET", "/api/profile")) return "PROFILE_READ";
         if (matches(method, path, "PUT", "/api/profile")) return "PROFILE_UPDATE";
 
+        if (matches(method, path, "POST", "/api/code-masters/upload")) return "CODE_MASTER_UPLOAD";
         if (matches(method, path, "POST", "/api/code-masters/**")) return "CODE_MASTER_CREATE";
         if (matches(method, path, "PUT", "/api/code-masters/**")) return "CODE_MASTER_UPDATE";
         if (matches(method, path, "GET", "/api/code-masters/**")) return "CODE_MASTER_READ";
@@ -83,21 +84,33 @@ public class GatewayAuthorizationManager
         if (matches(method, path, "GET", "/api/configurations/**")) return "CONFIGURATION_READ";
         if (matches(method, path, "DELETE", "/api/configurations/**")) return "CONFIGURATION_DELETE";
         if (matches(method, path, "GET", "/api/lookups/**")) return "LOOKUP_READ";
+        if (matches(method, path, "POST", "/api/audit-trails/export")) return "AUDIT_EXPORT";
         if (matches(method, path, "POST", "/api/audit-trails/**")) return "AUDIT_CREATE";
         if (matches(method, path, "GET", "/api/audit-trails/**")) return "AUDIT_READ";
 
         if (matches(method, path, "POST", "/api/source-systems/**")) return "SOURCE_SYSTEM_CREATE";
         if (matches(method, path, "PUT", "/api/source-systems/**")) return "SOURCE_SYSTEM_UPDATE";
+        if (matches(method, path, "GET", "/api/source-systems/{sourceSystemId}/feeds")) return "DATA_FEED_READ";
         if (matches(method, path, "GET", "/api/source-systems/**")) return "SOURCE_SYSTEM_READ";
         if (matches(method, path, "DELETE", "/api/source-systems/**")) return "SOURCE_SYSTEM_DELETE";
         if (matches(method, path, "POST", "/api/data-feeds/**")) return "DATA_FEED_CREATE";
         if (matches(method, path, "PUT", "/api/data-feeds/**")) return "DATA_FEED_UPDATE";
         if (matches(method, path, "GET", "/api/data-feeds/**")) return "DATA_FEED_READ";
         if (matches(method, path, "DELETE", "/api/data-feeds/**")) return "DATA_FEED_DELETE";
+        if (matches(method, path, "POST", "/api/ingestion-schedules/{scheduleId}/execute")) return "SCHEDULE_EXECUTE";
+        if (matches(method, path, "PATCH", "/api/ingestion-schedules/{scheduleId}/pause")) return "SCHEDULE_PAUSE";
+        if (matches(method, path, "PATCH", "/api/ingestion-schedules/{scheduleId}/resume")) return "SCHEDULE_RESUME";
         if (matches(method, path, "POST", "/api/ingestion-schedules/**")) return "INGESTION_SCHEDULE_CREATE";
         if (matches(method, path, "PUT", "/api/ingestion-schedules/**")) return "INGESTION_SCHEDULE_UPDATE";
         if (matches(method, path, "GET", "/api/ingestion-schedules/**")) return "INGESTION_SCHEDULE_READ";
         if (matches(method, path, "PATCH", "/api/ingestion-schedules/**")) return "INGESTION_SCHEDULE_UPDATE";
+        if (matches(method, path, "GET", "/api/ingestion-schedule-runs/**")) return "INGESTION_SCHEDULE_READ";
+        if (matches(method, path, "POST", "/api/data-submissions/{submissionId}/validate")) return "SUBMISSION_VALIDATE";
+        if (matches(method, path, "POST", "/api/data-submissions/{submissionId}/reprocess")) return "SUBMISSION_REPROCESS";
+        if (matches(method, path, "POST", "/api/data-submissions/{submissionId}/submit")) return "SUBMISSION_SUBMIT";
+        if (matches(method, path, "POST", "/api/data-submissions/{submissionId}/retry")) return "SUBMISSION_RETRY";
+        if (matches(method, path, "POST", "/api/data-submissions/{submissionId}/archive")) return "SUBMISSION_ARCHIVE";
+        if (matches(method, path, "GET", "/api/data-submissions/{submissionId}/download")) return "SUBMISSION_DOWNLOAD";
         if (matches(method, path, "POST", "/api/data-submissions/**")) return "DATA_SUBMISSION_CREATE";
         if (matches(method, path, "GET", "/api/data-submissions/**")) return "DATA_SUBMISSION_READ";
         if (matches(method, path, "DELETE", "/api/data-submissions/**")) return "DATA_SUBMISSION_DELETE";
@@ -117,10 +130,13 @@ public class GatewayAuthorizationManager
         if (matches(method, path, "GET", "/api/investigations/**")) return "INVESTIGATION_READ";
         if (matches(method, path, "POST", "/api/approval-cases/**")) return "APPROVAL_UPDATE";
 
+        if (matches(method, path, "POST", "/api/calculations/{calculationId}/approve")) return "CALCULATION_APPROVE";
+        if (matches(method, path, "POST", "/api/calculations/{calculationId}/reject")) return "CALCULATION_APPROVE";
         if (matches(method, path, "POST", "/api/calculations/**")) return "CALCULATION_EXECUTE";
         if (matches(method, path, "GET", "/api/calculations/**")) return "CALCULATION_READ";
 
-        if (matches(method, path, "POST", "/api/report-requests/**")) return "REPORT_REQUEST_CREATE";
+        if (matches(method, path, "POST", "/api/report-requests/{requestId}/cancel")) return "REPORT_REQUEST_CANCEL";
+        if (matches(method, path, "POST", "/api/report-requests")) return "REPORT_REQUEST_CREATE";
         if (matches(method, path, "PUT", "/api/report-requests/**")) return "REPORT_REQUEST_UPDATE";
         if (matches(method, path, "GET", "/api/report-requests/**")) return "REPORT_REQUEST_READ";
         if (matches(method, path, "POST", "/api/report-templates/**")) return "REPORT_TEMPLATE_CREATE";
@@ -128,14 +144,28 @@ public class GatewayAuthorizationManager
         if (matches(method, path, "GET", "/api/report-templates/**")) return "REPORT_TEMPLATE_READ";
         if (matches(method, path, "POST", "/api/report-template-versions/**")) return "REPORT_TEMPLATE_CREATE";
         if (matches(method, path, "GET", "/api/report-template-versions/**")) return "REPORT_TEMPLATE_READ";
-        if (matches(method, path, "POST", "/api/reports/**")) return "REPORT_UPDATE";
+        if (matches(method, path, "POST", "/api/reports/generate")) return "REPORT_GENERATE";
+        if (matches(method, path, "POST", "/api/reports/{reportId}/regenerate")) return "REPORT_GENERATE";
+        if (matches(method, path, "POST", "/api/reports/{reportId}/approve")) return "REPORT_APPROVE";
+        if (matches(method, path, "POST", "/api/reports/{reportId}/reject")) return "REPORT_APPROVE";
+        if (matches(method, path, "POST", "/api/reports/{reportId}/submit")) return "REPORT_SUBMIT";
+        if (matches(method, path, "POST", "/api/reports/{reportId}/export")) return "REPORT_EXPORT";
+        if (matches(method, path, "POST", "/api/reports/{reportId}/archive")) return "REPORT_ARCHIVE";
+        if (matches(method, path, "POST", "/api/reports/{reportId}/supporting-documents")) return "DOCUMENT_CREATE";
+        if (matches(method, path, "GET", "/api/reports/audit")) return "AUDIT_READ";
         if (matches(method, path, "GET", "/api/reports/**")) return "REPORT_READ";
         if (matches(method, path, "POST", "/api/supporting-documents/**")) return "DOCUMENT_CREATE";
         if (matches(method, path, "GET", "/api/supporting-documents/**")) return "DOCUMENT_READ";
         if (matches(method, path, "DELETE", "/api/supporting-documents/**")) return "DOCUMENT_DELETE";
-        if (matches(method, path, "POST", "/api/workflows/**")) return "WORKFLOW_UPDATE";
+        if (matches(method, path, "POST", "/api/report-template-copies")) return "REPORT_TEMPLATE_CREATE";
+        if (matches(method, path, "POST", "/api/workflows")) return "WORKFLOW_CREATE";
+        if (matches(method, path, "POST", "/api/workflows/{workflowId}/assign")) return "WORKFLOW_ASSIGN";
+        if (matches(method, path, "POST", "/api/workflows/{workflowId}/reassign")) return "WORKFLOW_ASSIGN";
+        if (matches(method, path, "POST", "/api/workflows/{workflowId}/approve")) return "WORKFLOW_APPROVE";
+        if (matches(method, path, "POST", "/api/workflows/{workflowId}/reject")) return "WORKFLOW_APPROVE";
         if (matches(method, path, "GET", "/api/workflows/**")) return "WORKFLOW_READ";
         if (matches(method, path, "GET", "/api/workflow-stage-masters/**")) return "WORKFLOW_READ";
+        if (matches(method, path, "GET", "/api/reporting/dashboard")) return "REPORT_READ";
 
         if (matches(method, path, "POST", "/api/queries/**")) return "QUERY_UPDATE";
         if (matches(method, path, "PUT", "/api/queries/**")) return "QUERY_UPDATE";

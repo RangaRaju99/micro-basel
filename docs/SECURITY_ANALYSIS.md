@@ -1,5 +1,13 @@
 # Security Analysis
 
+> **Historical findings warning:** This document's gap lists and critical vulnerabilities were
+> written before the subsequent identity, Gateway, and Phase 22 security changes. Do not treat
+> those historical claims as a current source assessment. Current implemented configuration and
+> verification boundaries are recorded in `docs/PHASE_22_IMPLEMENTATION_REPORT.md`,
+> `docs/GATEWAY_AUTHORIZATION_MATRIX.md`, `docs/RBAC_PERMISSION_MATRIX.md`, and
+> `docs/INTERNAL_AUTHENTICATION_CONTRACT.md`. Live database and end-to-end Swagger authorization
+> remain unverified.
+
 ## JWT implementation
 
 The gateway uses JJWT to validate HS256 tokens with a Base64-decoded secret. It checks signature, expiration, issuer, audience, token type, subject, and required lists/claims. Identity Service has a dedicated HS256 token issuer with the same claims. This is a positive implementation and no RSA/RS256 configuration was found.

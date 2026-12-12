@@ -1,7 +1,6 @@
 package com.baseltrack.security;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
@@ -12,7 +11,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 
 /** Signs trusted gateway headers with a secret that is separate from JWT_SECRET. */
-@Component
 public class InternalRequestSigner {
     private final SecretKey key;
 

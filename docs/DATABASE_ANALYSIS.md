@@ -1,70 +1,85 @@
 # Database Analysis
 
-## Existing architecture
+## Architecture
 
-The project expects one PostgreSQL database with seven service-owned schemas:
+BaselTrack uses one PostgreSQL database with seven service-owned schemas:
 
-- `identity`
-- `configuration`
-- `ingestion`
-- `reconciliation`
-- `calculation`
-- `reporting`
-- `notification`
+| Service | Schema |
+|---|---|
+| Identity | `identity_schema` |
+| Configuration | `configuration_schema` |
+| Ingestion | `ingestion_schema` |
+| Reconciliation | `reconciliation_schema` |
+| Calculation | `calculation_schema` |
+| Reporting | `reporting_schema` |
+| Notification | `notification_schema` |
 
-`database/init.sql` creates these schemas. Each business service sets `spring.jpa.properties.hibernate.default_schema` accordingly.
+Services use scalar IDs across service boundaries rather than cross-schema JPA relationships.
+Business-service Hibernate settings use `validate`; SQL initialization is disabled.
 
-## Existing tables and entities
+## Live database snapshot
 
-The only migration present in each business service creates `regulatory_records`. The entity is a generic audit-like record containing ID, resource type, operation, status, payload, created-by, and created-at. It is not sufficient for any documented business module.
+Read-only inspection verified PostgreSQL 18.1 connectivity to local `baseltrack`. Before
+initialization, the only user schema was `public` and it contained no application objects. After
+the user explicitly approved the prepared script, all seven service schemas and 80 tables were
+created, along with their constraints, indexes, and migrations. The local `.env` was preserved.
 
-| Service | Existing entity classes | Missing domain entities |
-|---|---|---|
-| identity | IdentityRecord, Login, Role, UserProfile, UserSession, PasswordPolicy, PasswordResetToken | User, Permission, Bank, UserBankAccess, refresh token, password history |
-| configuration | ConfigurationRecord, RegulatoryRecord | CodeMaster, ModuleMaster, SystemConfiguration, ConfigurationHistory, AuditTrail |
-| ingestion | IngestionRecord, RegulatoryRecord | SourceSystem, DataFeed, IngestionSchedule, DataSubmission, ScheduleRun, SubmissionError |
-| reconciliation | ReconciliationRecord, RegulatoryRecord | ValidationRule, ValidationRun, ValidationResult, Issue, ReconciliationRun, Variance, Exception, Investigation, Approval |
-| calculation | CalculationRecord, RegulatoryRecord | CalculationRun, CalculationResult, RWA/Capital/Liquidity/Leverage results, Snapshot, Approval |
-| reporting | ReportRecord, RegulatoryRecord | ReportRequest, Template, TemplateVersion, RegulatoryReport, SupportingDocument, Workflow entities |
-| notification | NotificationRecord, RegulatoryRecord | RegulatoryQuery, Assignment, Response, Clarification, Attachment, StatusHistory, Notification |
+The configured database user is `postgres` and is a superuser. The user explicitly approved this
+local-only account for service startup; it grants applications broad cluster-level privileges and
+must not be carried into production.
 
-## Relationships and constraints
+## Entity and DDL coverage
 
-- No meaningful domain relationships are modeled.
-- No foreign keys, unique constraints, indexes, check constraints, or optimistic locking are defined for domain data.
-- `UserSession` and `PasswordResetToken` contain only an ID.
-- `Login` and `Role` are placeholders.
-- No cross-schema JPA relationships are present, which is appropriate, but no cross-service IDs/contracts are modeled.
+A static source comparison found 80 JPA entity mappings and 80 matching schema-qualified tables
+across the seven service DDL groups. No mapped entity tables are missing. Fourteen previously
+missing mappings have been added to the base DDL, including each service's `regulatory_records`
+table and the simple domain record mappings.
 
-## Configuration concerns
+This static check does not verify column types, constraints, or Hibernate startup behavior against
+the live database. `ddl-auto=validate` and repository queries remain unverified until services
+start.
 
-- `spring.jpa.hibernate.ddl-auto=update` can mutate a shared database and is unsafe for controlled environments.
-- Database credentials have development fallbacks in source properties.
-- No service-specific database roles or permissions are defined.
-- No explicit SQL execution order exists beyond `database/init.sql`.
-- No read-only database inspection was performed because no database credentials or approved connection were available.
+## Initialization and privilege plan
 
-## Required database work
+`database/initialize-baseltrack.sql` contains 24 schema, table, index, migration, and reference-data
+scripts. It uses `ON_ERROR_STOP` and a single transaction. The approved initialization committed
+the initial 93-code Identity permission catalog, default password policy, five reference roles, and
+seven Configuration module records. The subsequently approved RBAC migration added ten
+action-specific permissions and deactivated two legacy broad codes. The current database has 103
+permission rows, 101 active, with no role-permission grants or employee accounts.
 
-Phase 3 must create schema-specific migrations with:
+The initializer intentionally excludes:
 
-- Primary keys and foreign keys.
-- Unique constraints for usernames, codes, keys, tokens, and business identifiers.
-- Check constraints for status and numeric ranges.
-- Indexes for common filters, foreign keys, timestamps, and status queries.
-- UTC timestamps.
-- `NUMERIC` fields for financial values.
-- Optimistic locking where concurrent updates are possible.
-- Safe seed data and explicit migration ordering.
-- `validate` Hibernate mode after migrations are applied.
+- `02-create-database-roles.sql`, which contains placeholder passwords for separate service roles.
+- `03-grant-schema-permissions.sql`, which is for the production per-service account model.
+- `04-grant-local-shared-account.sql`, which assumes an existing `baseltrack_app` role and is not
+  needed when using the currently configured superuser.
+- Read-only verification queries, which are run separately.
 
-## Phase 3 implementation
+`scripts/initialize-baseltrack.ps1` provides a local-only, explicit `-Approved` execution path and
+completed successfully. No database roles, grants, banks, employee accounts, or role-permission
+assignments were created.
 
-- Seven schema-qualified SQL script groups are present.
-- 62 domain tables and 44 indexes are defined in reviewed scripts.
-- Domain entities and repositories now exist for all seven services.
-- Cross-service references use scalar IDs only.
-- Datasources use service-specific environment variables, UTC, Hikari limits, and Hibernate validation.
-- Live PostgreSQL verification remains blocked by unavailable credentials and approval.
+## Provisioning and runtime blockers
 
-No database-changing commands were executed during this analysis.
+- The Identity seeder is restricted to the `local` profile and disabled by default.
+- It requires valid email addresses, active persisted bank codes, a compliant development password,
+  and permission mappings for all non-Super-Admin roles.
+- The provided password is shorter than the database's 12-character minimum; do not use it.
+- The source documents contain the eleven employee IDs and responsibilities, but no approved bank
+  code assignments or role-permission grants.
+- Source and database authorization now separate calculation/report approvals and report/workflow
+  lifecycle actions. Exact role grants remain subject to access-owner approval.
+- Reporting schedules, calculation input provenance, financial policies, external filings,
+  malware scanning, and real email delivery need owner-approved definitions/providers.
+
+Read-only post-initialization checks confirmed all seven schemas, 80 tables, and the expected
+reference-data counts. Live Hibernate validation, Eureka service discovery, login, authorization,
+and Swagger tests remain pending. The original Eureka debugger launch ended without a responding
+port. After explicit user approval, one retry reported a started session, but the health endpoint
+refused connection and the debug session was no longer active. No current log explains why, and the
+observed Java process was not identifiable as Eureka. No business service was launched.
+
+Next, diagnose the unconfirmed Eureka launch; do not retry again until a cause is identified or
+another retry is explicitly requested. Before seeding, obtain approved employee/bank mappings and
+exact role grants. The database is initialized; do not rerun or alter it without approval.

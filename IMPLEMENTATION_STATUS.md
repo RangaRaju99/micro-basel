@@ -158,13 +158,13 @@ Status: PARTIALLY COMPLETE / NOT END-TO-END VERIFIED.
 
 ## Phase 21
 
-Status: Phase 21R2 Calculation implementation complete; full-reactor verification remains blocked by Reconciliation generated-mapper classes containing unresolved-compilation stubs while the Red Hat Java Language Server is active. Later batches are deferred.
+Status: IN PROGRESS / DEFERRED. Phase 21R2 is implemented; Phase 21R3/R4 remain deferred while Phase 22 proceeds. Maven output is isolated from Eclipse/JDT output, and a fresh full-reactor verification now passes.
 
 - Calculation: all 31 routes now use 14 typed controllers and domain services. The generic controller/dispatcher was removed.
 - Calculation integration: Reconciliation API 4.18 is called through a typed Feign client with target-specific signing, trusted identity propagation, bank-scope narrowing, retries, and a circuit breaker. The provider's `BLOCKED` result is preserved.
 - Calculation security and workflow: bank scopes and trusted actors are enforced; approval, summary, locking, snapshots, export, and input eligibility remain fail-closed without required evidence.
 - Calculation clean targeted tests: 308 passed; Reconciliation clean targeted tests: 372 passed; no failures, errors, or skips in either command.
-- Two full `mvn clean verify` attempts failed at Reconciliation with 20 test errors because generated mapper classes in `target/classes` contained unresolved-compilation stubs while the Red Hat Java Language Server was active. The Reconciliation clean targeted run passes. Full-reactor verification and fresh aggregate coverage are therefore unconfirmed.
+- Two earlier full `mvn clean verify` attempts failed at Reconciliation with 20 test errors because generated mapper classes in `target/classes` contained unresolved-compilation stubs while the Red Hat Java Language Server was active. Maven now writes compiled classes and generated annotations under each module's `target/maven-build`, separate from JDT's `target/classes`; the subsequent full reactor verification passes.
 
 - Root Maven compiler annotation processing and Identity MapStruct mappings are implemented.
 - Identity audit-outbox delivery now has bounded transient-failure retry and circuit-breaker handling.
@@ -174,7 +174,7 @@ Status: Phase 21R2 Calculation implementation complete; full-reactor verificatio
 - Configuration Service tests: 283 passed; Ingestion Service tests: 338 passed; no failures, errors, or skips.
 - Reconciliation: all 38 routes use typed domain controllers/services and no generic dispatcher; the latest isolated clean run passed 372 tests.
 - Previous successful `mvn clean verify` before Phase 21R2: 2,370 tests passed; 0 failures, 0 errors, 0 skipped. This is historical and does not include Phase 21R2.
-- Previous successful full-build aggregate JaCoCo counters: 40.03% line (2,344/5,856) and 20.76% branch (693/3,338); required 95% / 90% targets remain unmet. Fresh counters are unavailable because the current full-reactor attempts failed.
+- Previous successful full-build aggregate counters were 40.03% line (2,344/5,856) and 20.76% branch (693/3,338). These are superseded by the latest Phase 22 counters below.
 - The prior 2,357-test / 37.61%-line / 19.88%-branch result predates the 2,370-test successful baseline.
 - Configuration now uses five MapStruct mappers, three status enums, and typed audit dashboard summaries.
 - Ingestion now uses six MapStruct mappers, nine observed-state/file-format enums, and typed dashboard/bulk-upload responses. Storage references remain excluded from responses.
@@ -184,8 +184,33 @@ Status: Phase 21R2 Calculation implementation complete; full-reactor verificatio
 - Reporting and Notification still require typed domain workflow refactors; Calculation's 31 routes have been refactored.
 - All seven business services still need a consolidated review of exception usage, resilience, API schema, and architecture boundaries. Remaining Identity work is outstanding.
 - Full Phase 21 domain mapping, remaining generic-response cleanup in Reporting/Notification, exception/resilience review, architecture checks, and coverage targets remain outstanding.
-- SMTP delivery, PostgreSQL runtime/schema verification, and a dedicated aggregate JaCoCo report remain outstanding. Reconciliation route details are in `docs/RECONCILIATION_SERVICE_API_MATRIX.md`.
+- SMTP delivery remains outstanding; PostgreSQL runtime/schema verification is documented as complete in Phase 22. Current coverage counters are in `docs/JACOCO_AGGREGATE_COVERAGE_REPORT.md`; a generated aggregate HTML report is not configured. Reconciliation route details are in `docs/RECONCILIATION_SERVICE_API_MATRIX.md`.
 - See `docs/PHASE_21_IMPLEMENTATION_REPORT.md` for verified scope and remaining work.
+
+## Phase 22
+
+Status: IN PROGRESS / PARTIAL. PostgreSQL connectivity, Hibernate validation, Eureka registration, service health/readiness, Gateway Swagger, and all seven provider OpenAPI documents are verified. Login and authenticated workflows remain unverified because employee/bank mappings and role grants are unapproved.
+
+- Added HKDF-SHA256 derivation from private `BASELTRACK_SECRET`. The master is not exported to Java. Derived JWT material is restricted to Identity and API Gateway; internal keys are target-specific and delivered only to the caller/receiver that needs them.
+- Corrected Identity-to-Configuration and Calculation-to-Reconciliation verification so each receiver validates the caller-target key instead of incorrectly using its Gateway key.
+- Standardized local application database credentials to one `DB_USERNAME`/`DB_PASSWORD` across seven schemas. The user confirmed the configured `postgres` superuser for local startup; this is a substantial local-only privilege risk. The shared-account grant script was not used.
+- Read-only PostgreSQL checks succeeded before and after initialization. The approved transaction created seven schemas and 80 tables; the initial catalog held five reference roles and 93 permissions before the later approved migration increased it to 103 (101 active). One password-policy row and seven Configuration modules are present. No employees, banks, or role grants were created.
+- Added the missing 14 entity tables; static coverage is now 80 JPA mappings to 80 schema-qualified DDL tables.
+- Added and ran the initial 23-script transactional initializer after explicit approval; the current entrypoint contains 24 scripts. The RBAC migration was separately approved, applied transactionally, and verified.
+- Startup scripts now reuse healthy Eureka, launch services as tracked Java processes with persistent logs, wait for health/readiness and Eureka registration, and start business services sequentially with Calculation after Reconciliation and Gateway last. Final verification: Eureka PID 2996 is healthy; all eight expected registrations are UP; all eight health/readiness probes are UP; Gateway Swagger and all seven provider OpenAPI documents return HTTP 200.
+- Runtime discovery exposed and fixed public health/docs path handling in the Gateway, and a missing Actuator mail-health setting for the disabled SMTP integration. Both changes were tested and rebuilt before the final runtime check.
+- Environment-loader verification confirms API Gateway and Eureka do not receive database credentials, including inherited DB variables.
+- Local Eureka credentials are no longer required. Business-service security remains enabled.
+- Added an opt-in, local-profile employee initializer for EMP1001–EMP1011. It BCrypt-encodes credentials, validates the configured password policy, resolves only approved active bank codes, uses approved email/permission mappings, and does not change existing users or roles.
+- Separated Maven classes and generated annotations under `target/maven-build` while retaining normal JAR, test-report, and coverage locations.
+- The repository contains no frontend sources or package manifest; frontend permission filtering cannot be implemented here.
+- Employee emails/bank-code assignments and non-Super-Admin role-permission mappings are not present. The seed remains disabled and requires those values privately. See `docs/RBAC_PERMISSION_MATRIX.md` and `docs/SWAGGER_RUNTIME_CREDENTIAL_CHECKLIST.md`.
+- Added distinct calculation-approval, report-lifecycle, report-request-cancel, and workflow-stage permissions at Gateway and Reporting service boundaries. The Identity catalog now has 103 rows (101 active); the approved migration marked broad `REPORT_UPDATE` and `WORKFLOW_UPDATE` inactive and was verified. Exact new report/workflow role grants remain unapproved.
+- The pasted default employee password does not meet the currently seeded 12-character minimum. Supply a new local password that meets the database policy; do not reuse exposed credentials.
+- Workflow ownership/timing conflicts and unapproved financial/regulatory data remain blocked rather than being guessed.
+- Fresh full-reactor `mvn -DskipTests=false test` passed all 2,396 tests with zero failures, errors, or skips. The Gateway module passed all 23 tests; the focused public-route contract class passed all five tests. Fresh JaCoCo reports show 42.98% line and 25.62% branch coverage, below targets. See `docs/JACOCO_AGGREGATE_COVERAGE_REPORT.md`. Read-only DB checks, environment-loader isolation, script parsing, Hibernate validation, runtime health, Eureka, and Swagger checks passed.
+- Focused post-RBAC-change tests passed before the latest full-reactor run: Gateway 21, Identity 368, Calculation 309, and Reporting 390.
+- See `docs/PHASE_22_IMPLEMENTATION_REPORT.md`.
 
 ## Baseline facts
 
@@ -212,11 +237,15 @@ Status: Phase 21R2 Calculation implementation complete; full-reactor verificatio
 - `mvn compile` passed.
 - `mvn test` passed with 2,273 tests, 0 failures, 0 errors, 0 skipped.
 - JaCoCo reports exist for all nine modules.
-- Current aggregate coverage: 22.36% line, 15.36% branch.
-- No approved database connection or runtime schema verification was performed.
-- No Docker/Podman commands or database-changing commands were executed.
+- Current aggregate coverage: 42.98% line, 25.62% branch; the 95% / 90% targets are not met.
+- Read-only local database connectivity, the approved 7-schema/80-table initialization, and runtime schema validation for all seven services are verified.
+- No Docker/Podman, Compose, Jenkins, registry, or deployment commands were executed.
 
 ## API status
+
+> Historical route-position classifications from an earlier baseline; they are not current
+> implementation or runtime verification. The count of 242 represents route positions, not
+> generated OpenAPI operations. See `docs/API_TRACEABILITY_MATRIX.md` for the status boundary.
 
 | Service | Expected | Complete | Partial | Missing | Incorrect | Blocked |
 |---|---:|---:|---:|---:|---:|---:|
@@ -249,14 +278,13 @@ Status: Phase 21R2 Calculation implementation complete; full-reactor verificatio
 
 ## Critical blockers
 
-- The latest full-reactor `mvn clean verify` attempts fail in Reconciliation tests because generated mapper implementation classes contain unresolved-compilation stubs; the isolated clean Reconciliation suite passes. Diagnose/resolve this shared build-output conflict before claiming a full pass.
-- No fresh aggregate JaCoCo counters were produced by the failed full-reactor runs. The latest previously passing aggregate was 40.03% line and 20.76% branch, below 95% / 90% targets.
-- PostgreSQL schema migrations, repository startup queries, and database behavior remain unverified; no SQL was executed.
-- Live Eureka discovery, Feign calls, Swagger runtime, and distributed authorization have not been verified.
+- Latest full-reactor `mvn -DskipTests=false test` passed across all nine applications: 2,396 tests, zero failures/errors/skips. `mvn jacoco:report` succeeded; current line/branch coverage is 42.98% / 25.62%, below the required 95% / 90%. See `docs/JACOCO_AGGREGATE_COVERAGE_REPORT.md`.
+- The approved PostgreSQL initializer committed; read-only checks confirm seven schemas, 80 tables, 103 permission rows (101 active), and expected reference rows. Hibernate validation passed on startup for all seven services.
+- Eureka and all eight applications are currently healthy/registered; Swagger/OpenAPI is verified. Authenticated business workflows and data-dependent Feign calls remain unverified pending approved account/bank/role data.
 - Calculation remains fail-closed until approved financial input provenance, module policies/versions, and an ingestion eligibility contract are provided. Reconciliation API 4.18 itself currently reports `BLOCKED`.
 - Reporting and Notification domain workflows, remaining cross-service reviews, and external provider integrations remain incomplete.
 - SMTP provisioning, initial administrator/bank/role data, and production credentials require approved private configuration.
 
 ## Next phase
 
-Stop for user review before any later Phase 21 batch. Do not start Reporting Batch 21R3 or Phase 22 as part of this work.
+Keep the verified runtime running; do not restart Eureka while healthy. Obtain approved private employee/bank mappings and exact role grants before any provisioning, then exercise login, token lifecycle, RBAC, and authenticated cross-service workflows through Swagger. Do not start Phase 21R3/R4 or claim Phase 22 end-to-end completion before those approval-dependent checks and coverage targets are complete.

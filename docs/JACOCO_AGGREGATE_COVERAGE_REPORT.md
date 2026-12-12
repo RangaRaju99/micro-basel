@@ -1,22 +1,35 @@
 # JaCoCo Aggregate Coverage Report
 
-## Raw counters
+## Verification
 
-Instructions: 8,885 covered, 35,682 missed, 44,567 total.
+Fresh results from `mvn -DskipTests=false test`, followed by `mvn jacoco:report`. Counters below
+are summed from the nine service-level JaCoCo XML reports.
 
-Lines: 1,238 covered, 2,905 missed, 4,143 total.
-
-Branches: 577 covered, 2,511 missed, 3,088 total.
-
-## Percentages
-
-- Instruction: 19.94%.
-- Line: 29.88%.
-- Branch: 18.69%.
+| Metric | Covered | Missed | Total | Coverage |
+|---|---:|---:|---:|---:|
+| Instructions | 17,521 | 36,793 | 54,314 | 32.26% |
+| Lines | 3,063 | 4,063 | 7,126 | 42.98% |
+| Branches | 974 | 2,828 | 3,802 | 25.62% |
 
 ## Required targets
 
-- Line: 95% minimum; not achieved.
-- Branch: 90% minimum; not achieved.
+- Line coverage: 95% minimum; not achieved (42.98%).
+- Branch coverage: 90% minimum; not achieved (25.62%).
 
-Phase 18 is TESTING INCOMPLETE. Maven verification passes because no fabricated coverage gate was silently introduced or weakened.
+## Test results
+
+| Module | Tests |
+|---|---:|
+| eureka-server | 5 |
+| api-gateway | 23 |
+| identity-service | 368 |
+| configuration-service | 284 |
+| ingestion-service | 338 |
+| calculation-service | 309 |
+| reconciliation-service | 373 |
+| reporting-service | 390 |
+| notification-service | 306 |
+| **Total** | **2,396** |
+
+All tests passed with zero failures, errors, or skips. The full-reactor build succeeded. Coverage
+targets remain incomplete; this report does not imply runtime, database, or Swagger verification.

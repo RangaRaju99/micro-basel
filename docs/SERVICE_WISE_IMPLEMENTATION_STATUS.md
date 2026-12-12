@@ -9,7 +9,7 @@
 | calculation-service | 31 | 0 | 31 | 0 | 0 | 0 | 26 | 2 | Approved formulas, inputs, lifecycle, approval, locking and snapshots |
 | reporting-service | 41 | 0 | 41 | 0 | 0 | 0 | 26 | 2 | Templates, reports, workflows, documents, submissions and dashboards |
 | notification-service | 32 | 0 | 32 | 0 | 0 | 0 | 26 | 2 | Query management, attachments, notifications and aging |
-| api-gateway | N/A | — | — | — | — | — | 8 | 3 | Exact RBAC, session validation, reactive error handling, route verification |
+| api-gateway | N/A | — | — | — | — | — | 8 | 3 | Runtime session verification, Eureka routing, generated OpenAPI and full route-to-service authorization verification |
 | eureka-server | N/A | — | — | — | — | — | 1 | 1 | Security, runtime registration verification |
 
 ## Phase 3 persistence status

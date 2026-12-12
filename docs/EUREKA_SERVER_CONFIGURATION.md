@@ -5,13 +5,14 @@ itself, fetch peer registry data, or require PostgreSQL.
 
 ## Security
 
-`EUREKA_USERNAME` and `EUREKA_PASSWORD` are required. The dashboard and registry endpoints require
-HTTP Basic authentication. Health liveness/readiness probes remain public; info and metrics require
-the `REGISTRY` role. CSRF is disabled only for `/eureka/**` because machine clients do not use browser
-tokens.
+Local development defaults to `EUREKA_SECURITY_ENABLED=false`, so no Eureka username or password
+is required. The registry should remain bound to a trusted local network.
 
-HTTP Basic over plain HTTP does not encrypt credentials and is suitable only for restricted local
-development. Deployments outside a trusted network require TLS and network restrictions.
+For a restricted deployment that explicitly enables registry security, set
+`EUREKA_SECURITY_ENABLED=true` and provide `EUREKA_USERNAME` and `EUREKA_PASSWORD` through a
+private environment source. The dashboard and registry endpoints then require HTTP Basic
+authentication. Health liveness/readiness probes remain public; info and metrics require the
+`REGISTRY` role. HTTP Basic requires TLS outside local development.
 
 ## Runtime settings
 
@@ -22,9 +23,5 @@ development. Deployments outside a trusted network require TLS and network restr
 
 ## Verified runtime
 
-Standalone startup was verified with temporary environment-only credentials:
-
-- Health: UP
-- Dashboard: HTTP 200
-- Unauthorized registry request: HTTP 401
-- Authenticated registry request: HTTP 200
+The current local configuration is covered by a test asserting that the registry endpoint is
+available without credentials. Live Eureka startup has not been verified in this phase.

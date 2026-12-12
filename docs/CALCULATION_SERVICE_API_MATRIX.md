@@ -1,9 +1,10 @@
 # Calculation Service API Matrix
 
 All 31 existing calculation routes are mapped once across 14 typed controllers.
-Route-level authorization remains `CALCULATION_READ` for reads and
-`CALCULATION_EXECUTE` for writes. The gateway validates JWTs; Calculation
-validates the signed trusted identity and enforces bank scope.
+Route-level authorization uses `CALCULATION_READ` for reads, `CALCULATION_EXECUTE` for execution
+and other writes, and the separate `CALCULATION_APPROVE` permission for approve/reject actions.
+The gateway validates JWTs; Calculation validates the signed trusted identity and enforces bank
+scope.
 
 ## Route inventory
 
@@ -67,7 +68,7 @@ validates the signed trusted identity and enforces bank scope.
 
 ## Verification state
 
-`mvn -pl calculation-service -am clean test` passes 308 tests. Unit and contract
+`mvn -pl calculation-service -am clean test` previously passed 308 tests. Unit and contract
 tests cover the 31 route mappings, blocked execution, bank-scoped operations,
 Reconciliation response handling, retry behavior, authorization failures,
 single-bank enforcement, and outbound/inbound signing-key separation.

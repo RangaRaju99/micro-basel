@@ -15,6 +15,8 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Verifies and signs trusted internal requests with a secret separate from JWT_SECRET. */
@@ -22,14 +24,20 @@ import java.util.concurrent.ConcurrentHashMap;
 public class InternalRequestSigner {
     private static final long MAX_AGE_MS = 300_000L;
     private final SecretKey key;
+    private final Map<String, SecretKey> verificationKeys;
     private final ConcurrentHashMap<String, Long> replayCache = new ConcurrentHashMap<>();
 
-    public InternalRequestSigner(@Value("${internal-signing.secret}") String secret) {
-        byte[] decoded = Base64.getDecoder().decode(secret);
-        if (decoded.length < 32) {
-            throw new IllegalArgumentException("Internal signing secret must decode to at least 32 bytes");
+    public InternalRequestSigner(
+            @Value("${internal-signing.secret}") String gatewaySecret,
+            @Value("${reconciliation.internal-signing.calculation-secret:}") String calculationSecret) {
+        this.key = decode(gatewaySecret, "Gateway-to-Reconciliation signing secret");
+        Map<String, SecretKey> keys = new HashMap<>();
+        keys.put("api-gateway", key);
+        if (calculationSecret != null && !calculationSecret.isBlank()) {
+            keys.put("calculation-service", decode(
+                    calculationSecret, "Calculation-to-Reconciliation signing secret"));
         }
-        this.key = new SecretKeySpec(decoded, "HmacSHA256");
+        this.verificationKeys = Map.copyOf(keys);
     }
 
     public void verify(HttpServletRequest request, String expectedTarget) {
@@ -41,7 +49,9 @@ public class InternalRequestSigner {
         String nonce = required(request, HeaderConstants.INTERNAL_NONCE);
         String signature = required(request, HeaderConstants.INTERNAL_SIGNATURE);
 
-        if (!isAllowedCaller(caller) || !expectedTarget.equals(target)) {
+        SecretKey callerKey = verificationKeys.get(caller);
+        if (callerKey == null || !"reconciliation-service".equals(expectedTarget)
+                || !expectedTarget.equals(target)) {
             throw new IllegalArgumentException("Untrusted internal caller");
         }
         long issuedAt;
@@ -58,7 +68,7 @@ public class InternalRequestSigner {
             throw new IllegalArgumentException("Invalid internal nonce");
         }
 
-        String expected = sign(method, path, request.getQueryString(), target, caller, timestamp, nonce,
+        String expected = sign(callerKey, method, path, request.getQueryString(), target, caller, timestamp, nonce,
                 value(request, HeaderConstants.USER_ID),
                 value(request, HeaderConstants.USERNAME),
                 value(request, HeaderConstants.ROLES),
@@ -79,9 +89,13 @@ public class InternalRequestSigner {
     }
 
     public String sign(String... values) {
+        return sign(key, values);
+    }
+
+    private static String sign(SecretKey signingKey, String... values) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(key);
+            mac.init(signingKey);
             for (String value : values) {
                 byte[] bytes = value == null ? new byte[0] : value.getBytes(StandardCharsets.UTF_8);
                 mac.update(intBytes(bytes.length));
@@ -112,8 +126,16 @@ public class InternalRequestSigner {
         return values.get(0);
     }
 
-    private static boolean isAllowedCaller(String caller) {
-        return "api-gateway".equals(caller)||"calculation-service".equals(caller);
+    private static SecretKey decode(String secret, String label) {
+        try {
+            byte[] decoded = Base64.getDecoder().decode(secret);
+            if (decoded.length < 32) {
+                throw new IllegalArgumentException(label + " must decode to at least 32 bytes");
+            }
+            return new SecretKeySpec(decoded, "HmacSHA256");
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(label + " is invalid", exception);
+        }
     }
 
     private static byte[] intBytes(int value) {

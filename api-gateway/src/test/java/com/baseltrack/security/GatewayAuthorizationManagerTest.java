@@ -55,4 +55,65 @@ class GatewayAuthorizationManagerTest {
 
         assertFalse(granted);
     }
+
+    @Test
+    void requiresOperationSpecificPermissionsForSensitiveActions() {
+        assertPermissionRequired("POST", "/api/code-masters/upload", "CODE_MASTER_UPLOAD", "CODE_MASTER_CREATE");
+        assertPermissionRequired("POST", "/api/audit-trails/export", "AUDIT_EXPORT", "AUDIT_CREATE");
+        assertPermissionRequired("POST", "/api/ingestion-schedules/3/execute", "SCHEDULE_EXECUTE",
+                "INGESTION_SCHEDULE_CREATE");
+        assertPermissionRequired("PATCH", "/api/ingestion-schedules/3/pause", "SCHEDULE_PAUSE",
+                "INGESTION_SCHEDULE_UPDATE");
+        assertPermissionRequired("PATCH", "/api/ingestion-schedules/3/resume", "SCHEDULE_RESUME",
+                "INGESTION_SCHEDULE_UPDATE");
+        assertPermissionRequired("GET", "/api/ingestion-schedule-runs/3", "INGESTION_SCHEDULE_READ",
+                "USER_READ");
+        assertPermissionRequired("GET", "/api/source-systems/3/feeds", "DATA_FEED_READ",
+                "SOURCE_SYSTEM_READ");
+        assertPermissionRequired("GET", "/api/ingestion/statistics", "INGESTION_READ",
+                "DATA_SUBMISSION_READ");
+        assertPermissionRequired("POST", "/api/data-submissions/3/validate", "SUBMISSION_VALIDATE",
+                "DATA_SUBMISSION_CREATE");
+        assertPermissionRequired("POST", "/api/data-submissions/3/reprocess", "SUBMISSION_REPROCESS",
+                "DATA_SUBMISSION_CREATE");
+        assertPermissionRequired("POST", "/api/data-submissions/3/submit", "SUBMISSION_SUBMIT",
+                "DATA_SUBMISSION_CREATE");
+        assertPermissionRequired("POST", "/api/data-submissions/3/retry", "SUBMISSION_RETRY",
+                "DATA_SUBMISSION_CREATE");
+        assertPermissionRequired("POST", "/api/data-submissions/3/archive", "SUBMISSION_ARCHIVE",
+                "DATA_SUBMISSION_CREATE");
+        assertPermissionRequired("GET", "/api/data-submissions/3/download", "SUBMISSION_DOWNLOAD",
+                "DATA_SUBMISSION_READ");
+        assertPermissionRequired("POST", "/api/calculations/3/approve", "CALCULATION_APPROVE",
+                "CALCULATION_EXECUTE");
+        assertPermissionRequired("POST", "/api/calculations/3/reject", "CALCULATION_APPROVE",
+                "CALCULATION_EXECUTE");
+        assertPermissionRequired("POST", "/api/reports/generate", "REPORT_GENERATE", "REPORT_UPDATE");
+        assertPermissionRequired("POST", "/api/reports/3/approve", "REPORT_APPROVE", "REPORT_UPDATE");
+        assertPermissionRequired("POST", "/api/reports/3/submit", "REPORT_SUBMIT", "REPORT_UPDATE");
+        assertPermissionRequired("POST", "/api/reports/3/export", "REPORT_EXPORT", "REPORT_UPDATE");
+        assertPermissionRequired("POST", "/api/reports/3/archive", "REPORT_ARCHIVE", "REPORT_UPDATE");
+        assertPermissionRequired("POST", "/api/workflows/3/assign", "WORKFLOW_ASSIGN", "WORKFLOW_UPDATE");
+        assertPermissionRequired("POST", "/api/workflows/3/approve", "WORKFLOW_APPROVE", "WORKFLOW_UPDATE");
+        assertPermissionRequired("POST", "/api/report-requests/3/cancel", "REPORT_REQUEST_CANCEL",
+                "REPORT_REQUEST_CREATE");
+        assertPermissionRequired("POST", "/api/reports/3/supporting-documents", "DOCUMENT_CREATE",
+                "REPORT_UPDATE");
+    }
+
+    private void assertPermissionRequired(
+            String method, String path, String requiredPermission, String broadPermission) {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.method(HttpMethod.valueOf(method), path));
+
+        var authorized = new UsernamePasswordAuthenticationToken(
+                "alice", null, List.of(new SimpleGrantedAuthority(requiredPermission)));
+        var broadOnly = new UsernamePasswordAuthenticationToken(
+                "alice", null, List.of(new SimpleGrantedAuthority(broadPermission)));
+
+        assertTrue(manager.authorize(Mono.just(authorized), new AuthorizationContext(exchange))
+                .block().isGranted(), method + " " + path + " should require " + requiredPermission);
+        assertFalse(manager.authorize(Mono.just(broadOnly), new AuthorizationContext(exchange))
+                .block().isGranted(), method + " " + path + " should not accept " + broadPermission);
+    }
 }

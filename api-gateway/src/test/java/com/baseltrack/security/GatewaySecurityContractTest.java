@@ -13,6 +13,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.Base64;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Security contract tests for the gateway trust boundary. */
@@ -52,5 +53,53 @@ class GatewaySecurityContractTest {
         filter.filter(exchange, chain).block();
 
         assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+    }
+
+    @Test void readinessProbeIsPublicAndSanitizesUntrustedHeaders() {
+        String secret = Base64.getEncoder().encodeToString(
+                "01234567890123456789012345678901".getBytes());
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
+                new JwtService(secret, "baseltrack", "baseltrack-api"),
+                new TargetedInternalRequestSigner(secret, secret, secret, secret, secret, secret, secret),
+                mock(SessionVerificationClient.class),
+                new ObjectMapper());
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/actuator/health/readiness")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer untrusted")
+                        .header("X-User-Id", "spoofed"));
+        AtomicBoolean continued = new AtomicBoolean();
+        WebFilterChain chain = ignored -> {
+            continued.set(true);
+            assertFalse(ignored.getRequest().getHeaders().containsHeader(HttpHeaders.AUTHORIZATION));
+            assertFalse(ignored.getRequest().getHeaders().containsHeader("X-User-Id"));
+            return Mono.empty();
+        };
+
+        filter.filter(exchange, chain).block();
+
+        assertTrue(continued.get());
+        assertNull(exchange.getResponse().getStatusCode());
+    }
+
+    @Test void serviceOpenApiDocumentIsPublicWithoutBearerToken() {
+        String secret = Base64.getEncoder().encodeToString(
+                "01234567890123456789012345678901".getBytes());
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
+                new JwtService(secret, "baseltrack", "baseltrack-api"),
+                new TargetedInternalRequestSigner(secret, secret, secret, secret, secret, secret, secret),
+                mock(SessionVerificationClient.class),
+                new ObjectMapper());
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/identity-service/v3/api-docs"));
+        AtomicBoolean continued = new AtomicBoolean();
+        WebFilterChain chain = ignored -> {
+            continued.set(true);
+            return Mono.empty();
+        };
+
+        filter.filter(exchange, chain).block();
+
+        assertTrue(continued.get());
+        assertNull(exchange.getResponse().getStatusCode());
     }
 }

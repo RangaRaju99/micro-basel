@@ -37,7 +37,7 @@ public class SecurityConfig {
                                 "/api/auth/forgot-password",
                                 "/api/auth/reset-password/validate",
                                 "/api/auth/reset-password").permitAll()
-                        .pathMatchers("/actuator/health", "/swagger-ui.html",
+                        .pathMatchers("/actuator/health", "/actuator/health/**", "/swagger-ui.html",
                                 "/swagger-ui/**", "/v3/api-docs/**", "/*/v3/api-docs").permitAll()
                         .anyExchange().access(authorizationManager))
                 .addFilterAt(filter, SecurityWebFiltersOrder.AUTHENTICATION)

@@ -2,7 +2,7 @@
 
 ## Status
 
-**Phase 21R2 Calculation implementation is complete. Full-reactor verification is currently blocked by Reconciliation mapper classes in `target/classes` containing unresolved-compilation stubs while a Red Hat Java Language Server is active; the isolated Reconciliation clean test passes. Later batches remain deferred.**
+**Phase 21R2 Calculation implementation is complete. At the Phase 21 checkpoint, full-reactor verification was blocked by Reconciliation mapper classes in `target/classes` containing unresolved-compilation stubs while a Red Hat Java Language Server was active; the isolated Reconciliation clean test passed. Phase 22 later isolated Maven output under `target/maven-build`; full-reactor verification after that change is pending. Later Phase 21 batches remain deferred.**
 
 No public routes were intentionally changed. The existing Identity → Configuration audit route remains idempotent through its event ID.
 

@@ -22,7 +22,7 @@ public class CalculationApprovalController {
     }
 
     @PostMapping("/api/calculations/{calculationId}/approve")
-    @PreAuthorize("hasAuthority('CALCULATION_EXECUTE')")
+    @PreAuthorize("hasAuthority('CALCULATION_APPROVE')")
     public ResponseEntity<ApiResponse<CalculationApprovalResponse>> approve(
             @PathVariable @Positive Long calculationId,
             @Valid @RequestBody CalculationApprovalRequest request) {
@@ -31,7 +31,7 @@ public class CalculationApprovalController {
     }
 
     @PostMapping("/api/calculations/{calculationId}/reject")
-    @PreAuthorize("hasAuthority('CALCULATION_EXECUTE')")
+    @PreAuthorize("hasAuthority('CALCULATION_APPROVE')")
     public ResponseEntity<ApiResponse<CalculationRejectionResponse>> reject(
             @PathVariable @Positive Long calculationId,
             @Valid @RequestBody CalculationRejectionRequest request) {
