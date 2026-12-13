@@ -15,7 +15,7 @@
 - Reporting, workflow, query and Notification laboratories
 - OpenFeign, resilience and testing views
 - Event timeline
-- Database and initialization simulation
+- Database and initialization simulation, including the current remote JDBC bootstrap safeguards
 - Reset, pause, playback-speed and mode controls
 - Responsive layout and reduced visual complexity for smaller screens
 - Critical Vitest state tests
@@ -29,11 +29,13 @@
 - No real external mail, SMS, push or filing provider
 - Current mode preserves UNVERIFIED and BLOCKED outcomes
 - Learning mode is explicitly fictional and isolated
+- The current remote provisioning proposal is local-only, so current mode blocks remote apply
+- Learning mode simulates exact-target confirmation and authorization-reference checks without external access
 
 ## Verification
 
 - Production build: passed
-- Frontend tests: 3 passed
+- Frontend tests: 5 passed
 - Local dev server: HTTP 200 at `http://127.0.0.1:5173/`
 
 ## Remaining frontend work

@@ -194,7 +194,7 @@ export default function App() {
             {active==='hmac'&&<HmacLab employee={employee}/>}
             {active==='rbac'&&<RbacLab employee={employee} selectedBank={selectedBank} setSelectedBank={setSelectedBank}/>}
             {active==='database'&&<DatabaseLab sourceId={sourceId} feedId={feedId} scheduleId={scheduleId} submissionId={submissionId} malware={malware}/>}
-            {active==='initialization'&&<InitializationLab/>}
+            {active==='initialization'&&<InitializationLab key={mode} mode={mode} addEvent={addEvent}/>}
             {active==='configuration'&&<ConfigurationLab employee={employee} codeId={codeId} configId={configId} createCode={createCode} createConfig={createConfig}/>}
             {active==='ingestion'&&<IngestionLab sourceId={sourceId} feedId={feedId} scheduleId={scheduleId} submissionId={submissionId} malware={malware} createSource={createSource} createFeed={createFeed} createSchedule={createSchedule} uploadCsv={uploadCsv} scanFile={scanFile} mode={mode}/>}
             {active==='dq'&&<DqLab mode={mode}/>}
@@ -304,8 +304,76 @@ function DatabaseLab({sourceId,feedId,scheduleId,submissionId,malware}:{sourceId
   return <div className="two-col"><Panel title="PostgreSQL baseltrack" className="wide"><div className="schema-grid">{schemas.map(s=><div className="schema-card" key={s.name}><Database/><b>{s.name}</b><span>{s.tables} mapped tables</span></div>)}</div></Panel><Panel title="Current synthetic state"><table className="data-table"><tbody><tr><th>Record</th><th>ID / state</th></tr><tr><td>sourceSystems</td><td>{sourceId??'No record'}</td></tr><tr><td>dataFeeds</td><td>{feedId??'No record'}</td></tr><tr><td>ingestionSchedules</td><td>{scheduleId??'No record'}</td></tr><tr><td>dataSubmissions</td><td>{submissionId??'No record'}</td></tr><tr><td>malwareScanStatus</td><td>{malware}</td></tr></tbody></table></Panel><Panel title="Transaction inspector"><div className="tx-state"><div>PENDING</div><ChevronRight/><div>COMMIT</div></div><p>Rows appear only after simulated commit. A 403 or validation error rolls the transaction back.</p></Panel></div>
 }
 
-function InitializationLab() {
-  return <div className="two-col"><Panel title="Database evolution" className="wide"><div className="migration-line"><div><b>Initial state</b><span>80 tables</span><span>103 permissions</span></div><ChevronRight/><div><b>Workflow migration</b><span>83 tables</span><span>108 permissions</span></div></div></Panel><Panel title="Private bootstrap" className="wide"><Pipeline steps={['Backup','Read-only preflight','Proposal checksum','Password policy','Bank/role validation','BCrypt employee seeding','User-role links','User-bank links','Transactional commit']}/></Panel></div>
+function InitializationLab({mode,addEvent}:{mode:Mode;addEvent:(c:EventItem['category'],t:string,d:string)=>void}) {
+  const target='simulator-db.example:5432/baseltrack_dev'
+  const [preflight,setPreflight]=useState(false)
+  const [targetConfirmation,setTargetConfirmation]=useState('')
+  const [authorizationReference,setAuthorizationReference]=useState('')
+  const [result,setResult]=useState<'idle'|'preflight'|'blocked'|'confirmation'|'committed'>('idle')
+
+  const runDryRun=()=>{
+    setPreflight(true)
+    setResult('preflight')
+    addEvent('database','Simulated read-only preflight','The simulator does not read .env or connect to a database.')
+  }
+  const apply=()=>{
+    if(mode==='current'){
+      setResult('blocked')
+      addEvent('error','Remote apply refused','The reviewed proposal is local-only; no database was contacted or changed.')
+      return
+    }
+    if(!preflight){
+      setPreflight(true)
+      setResult('confirmation')
+      addEvent('database','Hypothetical preflight complete','Learning mode assumes a reviewed target-specific proposal.')
+      return
+    }
+    if(targetConfirmation!==target||!authorizationReference.trim()){
+      setResult('confirmation')
+      return
+    }
+    setResult('committed')
+    addEvent('database','Hypothetical transaction committed','Learning mode only: synthetic records passed post-write verification.')
+  }
+
+  return <div className="two-col">
+    <Panel title="Database evolution" className="wide">
+      <div className="migration-line"><div><b>Initial state</b><span>80 tables</span><span>103 permissions</span></div><ChevronRight/><div><b>Current schema</b><span>83 tables</span><span>108 permissions</span></div></div>
+    </Panel>
+    <Panel title="Remote JDBC bootstrap">
+      <div className="module-list">
+        <div><b>Connection settings</b><span>DB_HOST · DB_PORT · DB_NAME · DB_USERNAME · DB_PASSWORD</span></div>
+        <div><b>JDBC URL</b><span>Built from those values; existing query options are retained.</span></div>
+        <div><b>Password handling</b><span>DEFAULT_EMPLOYEE_PASSWORD stays private and is hashed with BCrypt strength 12.</span></div>
+        <div><b>Reviewed fixture</b><span>{mode==='current'?'Pinned proposal is local-only; remote apply is refused.':'Fictional target-specific approval for this learning scenario.'}</span></div>
+      </div>
+      <div className="notice"><Database size={16}/>Target shown for this browser-only simulation: <code>{target}</code></div>
+    </Panel>
+    <Panel title="Commands and safeguards">
+      <pre>{'.\\scripts\\initialize-development-access-remote.ps1 -EnvFile .env\n.\\scripts\\initialize-development-access-remote.ps1 -EnvFile .env -ApplyApproved'}</pre>
+      <Pipeline steps={['Read .env','Build JDBC URL','Check proposal fingerprint','Verify connected target','Read-only dry-run','Interactive target + approval','BCrypt + transaction']}/>
+      <div className="notice">No environment file, database, backend, or external approval service is accessed by this simulator.</div>
+    </Panel>
+    <Panel title="Dry-run and apply controls" className="wide">
+      <div className="choice-row">
+        <button className="secondary" onClick={runDryRun}>Run simulated dry-run</button>
+        <button className={mode==='current'?'danger':'primary'} onClick={apply}>{mode==='current'?'Attempt remote apply':'Simulate approved apply'}</button>
+      </div>
+      {mode==='learning'&&<div className="bootstrap-confirmation">
+        <label htmlFor="sim-target-confirmation">Exact target confirmation</label>
+        <input id="sim-target-confirmation" value={targetConfirmation} onChange={event=>setTargetConfirmation(event.target.value)} placeholder={target}/>
+        <label htmlFor="sim-authorization-reference">Fictional authorization reference</label>
+        <input id="sim-authorization-reference" value={authorizationReference} onChange={event=>setAuthorizationReference(event.target.value)} placeholder="SIM-APPROVAL-001"/>
+      </div>}
+      <div className={result==='blocked'?'decision denied':result==='committed'?'decision authorized':'notice'} aria-live="polite">
+        {result==='idle'&&'No simulated database work has run.'}
+        {result==='preflight'&&'SIMULATED ONLY — read-only preflight represented; no live connection was made.'}
+        {result==='blocked'&&'BLOCKED — the current proposal is local-only. No target prompt or database write is allowed.'}
+        {result==='confirmation'&&'Confirmation required — use the exact displayed target and a fictional reference in Learning mode.'}
+        {result==='committed'&&'HYPOTHETICAL COMMIT — Learning mode only; not a real provisioning result.'}
+      </div>
+    </Panel>
+  </div>
 }
 
 function ConfigurationLab({employee,codeId,configId,createCode,createConfig}:{employee:Employee;codeId:number|null;configId:number|null;createCode:()=>void;createConfig:()=>void}) {
