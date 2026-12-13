@@ -36,7 +36,7 @@ import java.net.URI; import java.security.SecureRandom; import java.time.*; impo
   Instant now=Instant.now();session.setStatus("LOGGED_OUT");session.setLogoutAt(now);sessions.save(session);refreshTokens.findBySessionId(sessionId).forEach(t->{t.setRevokedAt(now);refreshTokens.save(t);});audit.record(Long.valueOf(principal.userId()),"LOGOUT","SESSION",sessionId.toString(),traceId);return new MessageResponse("Logout completed",now);
  }
 
- @Override @Transactional public TokenResponse refresh(RefreshTokenRequest request,String traceId){
+ @Override @Transactional(noRollbackFor=InvalidRefreshTokenException.class) public TokenResponse refresh(RefreshTokenRequest request,String traceId){
   String hash=TokenHasher.sha256(request.refreshToken());RefreshToken old=refreshTokens.findByTokenHash(hash).orElseThrow(()->new InvalidRefreshTokenException("Refresh token is invalid"));
   if(old.getRevokedAt()!=null||old.getExpiresAt().isBefore(Instant.now())){revokeFamily(old.getSessionId());throw new InvalidRefreshTokenException("Refresh token is expired or revoked");}
   UserSession session=sessions.findBySessionId(old.getSessionId()).orElseThrow(()->new SessionExpiredException("Session not found"));if(!"ACTIVE".equals(session.getStatus())||session.getExpiresAt().isBefore(Instant.now()))throw new SessionExpiredException("Session is expired");
@@ -79,6 +79,12 @@ import java.net.URI; import java.security.SecureRandom; import java.time.*; impo
  private void validateHistory(User user,String password,PasswordPolicy policy){history.findByUserIdOrderByChangedAtDesc(user.getId()).stream().limit(policy.getHistoryCount()).forEach(h->{if(encoder.matches(password,h.getPasswordHash()))throw new PasswordPolicyViolationException("Password was used recently");});}
  private PasswordHistory passwordHistory(User user,String encoded){PasswordHistory h=new PasswordHistory();h.setUserId(user.getId());h.setPasswordHash(encoded);return h;}
  private void revokeSessions(Long userId){Instant now=Instant.now();sessions.findByUserId(userId).forEach(s->{if("ACTIVE".equals(s.getStatus())){s.setStatus("REVOKED");s.setRevokedAt(now);sessions.save(s);}refreshTokens.findBySessionId(s.getSessionId()).forEach(t->{t.setRevokedAt(now);refreshTokens.save(t);});});}
- private void revokeFamily(UUID sessionId){Instant now=Instant.now();refreshTokens.findBySessionId(sessionId).forEach(t->{t.setRevokedAt(now);refreshTokens.save(t);});}
+ private void revokeFamily(UUID sessionId){
+  Instant now=Instant.now();
+  sessions.findBySessionId(sessionId).ifPresent(session->{
+   if("ACTIVE".equals(session.getStatus())){session.setStatus("REVOKED");session.setRevokedAt(now);sessions.save(session);}
+  });
+  refreshTokens.findBySessionId(sessionId).forEach(t->{t.setRevokedAt(now);refreshTokens.save(t);});
+ }
  private GatewayPrincipal principal(){var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();if(auth==null||!(auth.getPrincipal()instanceof GatewayPrincipal p))throw new InvalidCredentialsException("Authenticated principal is unavailable");return p;}
 }

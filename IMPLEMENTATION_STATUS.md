@@ -189,13 +189,13 @@ Status: IN PROGRESS / DEFERRED. Phase 21R2 is implemented; Phase 21R3/R4 remain 
 
 ## Phase 22
 
-Status: IN PROGRESS / PARTIAL. PostgreSQL connectivity, Hibernate validation, Eureka registration, service health/readiness, Gateway Swagger, and all seven provider OpenAPI documents are verified. Login and authenticated workflows remain unverified because employee/bank mappings and role grants are unapproved.
+Status: IN PROGRESS / PARTIAL. PostgreSQL connectivity, Hibernate validation, Eureka registration, service health/readiness, Gateway Swagger, and all seven provider OpenAPI documents were verified in an earlier runtime revision. The current source was not deployed to that runtime. Login and authenticated workflows remain unverified; the current database still has 80 tables and no development users/banks/role grants.
 
 - Added HKDF-SHA256 derivation from private `BASELTRACK_SECRET`. The master is not exported to Java. Derived JWT material is restricted to Identity and API Gateway; internal keys are target-specific and delivered only to the caller/receiver that needs them.
 - Corrected Identity-to-Configuration and Calculation-to-Reconciliation verification so each receiver validates the caller-target key instead of incorrectly using its Gateway key.
 - Standardized local application database credentials to one `DB_USERNAME`/`DB_PASSWORD` across seven schemas. The user confirmed the configured `postgres` superuser for local startup; this is a substantial local-only privilege risk. The shared-account grant script was not used.
 - Read-only PostgreSQL checks succeeded before and after initialization. The approved transaction created seven schemas and 80 tables; the initial catalog held five reference roles and 93 permissions before the later approved migration increased it to 103 (101 active). One password-policy row and seven Configuration modules are present. No employees, banks, or role grants were created.
-- Added the missing 14 entity tables; static coverage is now 80 JPA mappings to 80 schema-qualified DDL tables.
+- Added the missing 14 entity tables; the earlier static comparison found 80 JPA mappings to 80 tables. The current Reporting source adds three workflow tables; the unapplied migration targets 83.
 - Added and ran the initial 23-script transactional initializer after explicit approval; the current entrypoint contains 24 scripts. The RBAC migration was separately approved, applied transactionally, and verified.
 - Startup scripts now reuse healthy Eureka, launch services as tracked Java processes with persistent logs, wait for health/readiness and Eureka registration, and start business services sequentially with Calculation after Reconciliation and Gateway last. Final verification: Eureka PID 2996 is healthy; all eight expected registrations are UP; all eight health/readiness probes are UP; Gateway Swagger and all seven provider OpenAPI documents return HTTP 200.
 - Runtime discovery exposed and fixed public health/docs path handling in the Gateway, and a missing Actuator mail-health setting for the disabled SMTP integration. Both changes were tested and rebuilt before the final runtime check.
@@ -208,7 +208,7 @@ Status: IN PROGRESS / PARTIAL. PostgreSQL connectivity, Hibernate validation, Eu
 - Added distinct calculation-approval, report-lifecycle, report-request-cancel, and workflow-stage permissions at Gateway and Reporting service boundaries. The Identity catalog now has 103 rows (101 active); the approved migration marked broad `REPORT_UPDATE` and `WORKFLOW_UPDATE` inactive and was verified. Exact new report/workflow role grants remain unapproved.
 - The pasted default employee password does not meet the currently seeded 12-character minimum. Supply a new local password that meets the database policy; do not reuse exposed credentials.
 - Workflow ownership/timing conflicts and unapproved financial/regulatory data remain blocked rather than being guessed.
-- Fresh full-reactor `mvn -DskipTests=false test` passed all 2,396 tests with zero failures, errors, or skips. The Gateway module passed all 23 tests; the focused public-route contract class passed all five tests. Fresh JaCoCo reports show 42.98% line and 25.62% branch coverage, below targets. See `docs/JACOCO_AGGREGATE_COVERAGE_REPORT.md`. Read-only DB checks, environment-loader isolation, script parsing, Hibernate validation, runtime health, Eureka, and Swagger checks passed.
+- Fresh full-reactor `mvn verify -Dspring-boot.repackage.skip=true` passed 2,412 tests with zero failures, errors, or skips. Repackaging was skipped because the healthy Gateway process was using its existing JAR; no services were stopped or restarted. JaCoCo is 43.89% line and 27.92% branch, below targets. See `docs/JACOCO_AGGREGATE_COVERAGE_REPORT.md`.
 - Focused post-RBAC-change tests passed before the latest full-reactor run: Gateway 21, Identity 368, Calculation 309, and Reporting 390.
 - See `docs/PHASE_22_IMPLEMENTATION_REPORT.md`.
 
@@ -237,7 +237,7 @@ Status: IN PROGRESS / PARTIAL. PostgreSQL connectivity, Hibernate validation, Eu
 - `mvn compile` passed.
 - `mvn test` passed with 2,273 tests, 0 failures, 0 errors, 0 skipped.
 - JaCoCo reports exist for all nine modules.
-- Current aggregate coverage: 42.98% line, 25.62% branch; the 95% / 90% targets are not met.
+- Current aggregate coverage: 43.89% line, 27.92% branch; the 95% / 90% targets are not met.
 - Read-only local database connectivity, the approved 7-schema/80-table initialization, and runtime schema validation for all seven services are verified.
 - No Docker/Podman, Compose, Jenkins, registry, or deployment commands were executed.
 
@@ -278,13 +278,13 @@ Status: IN PROGRESS / PARTIAL. PostgreSQL connectivity, Hibernate validation, Eu
 
 ## Critical blockers
 
-- Latest full-reactor `mvn -DskipTests=false test` passed across all nine applications: 2,396 tests, zero failures/errors/skips. `mvn jacoco:report` succeeded; current line/branch coverage is 42.98% / 25.62%, below the required 95% / 90%. See `docs/JACOCO_AGGREGATE_COVERAGE_REPORT.md`.
+- Latest full-reactor `mvn verify -Dspring-boot.repackage.skip=true` passed across all nine applications: 2,412 tests, zero failures/errors/skips. Current line/branch coverage is 43.89% / 27.92%, below the required 95% / 90%. See `docs/JACOCO_AGGREGATE_COVERAGE_REPORT.md`.
 - The approved PostgreSQL initializer committed; read-only checks confirm seven schemas, 80 tables, 103 permission rows (101 active), and expected reference rows. Hibernate validation passed on startup for all seven services.
 - Eureka and all eight applications are currently healthy/registered; Swagger/OpenAPI is verified. Authenticated business workflows and data-dependent Feign calls remain unverified pending approved account/bank/role data.
 - Calculation remains fail-closed until approved financial input provenance, module policies/versions, and an ingestion eligibility contract are provided. Reconciliation API 4.18 itself currently reports `BLOCKED`.
-- Reporting and Notification domain workflows, remaining cross-service reviews, and external provider integrations remain incomplete.
+- Reporting workflow controls are implemented in source, but generation, export, employee assignment, query delegation, and live workflows remain blocked by missing approved upstream contracts, renderer, schema migration, and provisioning. Notification and external provider integrations remain incomplete.
 - SMTP provisioning, initial administrator/bank/role data, and production credentials require approved private configuration.
 
 ## Next phase
 
-Keep the verified runtime running; do not restart Eureka while healthy. Obtain approved private employee/bank mappings and exact role grants before any provisioning, then exercise login, token lifecycle, RBAC, and authenticated cross-service workflows through Swagger. Do not start Phase 21R3/R4 or claim Phase 22 end-to-end completion before those approval-dependent checks and coverage targets are complete.
+Keep the historical healthy runtime undisturbed. Obtain separate database/provisioning authorization and approve the Reporting-to-Calculation and Reporting-to-Identity contracts before authenticated end-to-end verification. Do not start Phase 21R3/R4 or claim Phase 22 end-to-end completion before these blockers and coverage targets are complete.

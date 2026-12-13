@@ -33,6 +33,7 @@ BEGIN;
 \ir identity/03-initial-data.sql
 \ir configuration/03-initial-data.sql
 \ir identity/05-narrow-rbac-permissions.sql
+\ir identity/06-report-stage-permissions.sql
 
 COMMIT;
 \echo 'BaselTrack schema initialization committed successfully.'

@@ -1,5 +1,10 @@
 # Database Analysis
 
+This report captures the original database initialization baseline. Later Phase 22 source changes
+add three Reporting workflow tables and five stage permissions; the existing database remains at
+the original 80-table, 103-permission state. See `PHASE_22_IMPLEMENTATION_REPORT.md` for current
+readiness and validation.
+
 ## Architecture
 
 BaselTrack uses one PostgreSQL database with seven service-owned schemas:
@@ -30,10 +35,11 @@ must not be carried into production.
 
 ## Entity and DDL coverage
 
-A static source comparison found 80 JPA entity mappings and 80 matching schema-qualified tables
-across the seven service DDL groups. No mapped entity tables are missing. Fourteen previously
-missing mappings have been added to the base DDL, including each service's `regulatory_records`
-table and the simple domain record mappings.
+A static source comparison at initialization found 80 JPA entity mappings and 80 matching
+schema-qualified tables. The current source adds three workflow tables, for a target of 83, but
+these changes have not been applied to the live database. Fourteen mappings missing at the original
+baseline were added to the base DDL, including each service's `regulatory_records` table and the
+simple domain record mappings.
 
 This static check does not verify column types, constraints, or Hibernate startup behavior against
 the live database. `ddl-auto=validate` and repository queries remain unverified until services
@@ -66,20 +72,29 @@ assignments were created.
 - It requires valid email addresses, active persisted bank codes, a compliant development password,
   and permission mappings for all non-Super-Admin roles.
 - The provided password is shorter than the database's 12-character minimum; do not use it.
-- The source documents contain the eleven employee IDs and responsibilities, but no approved bank
-  code assignments or role-permission grants.
-- Source and database authorization now separate calculation/report approvals and report/workflow
-  lifecycle actions. Exact role grants remain subject to access-owner approval.
+- The owner-approved implementation proposal contains the eleven employee IDs, synthetic emails,
+  bank-code assignments, role mappings, and workflow responsibilities. It does not authorize
+  database changes or seeding; no access records have been provisioned.
+- Source and database authorization separate calculation/report approvals and report/workflow
+  lifecycle actions. The current source includes five new stage permissions; the live database has
+  not received them.
 - Reporting schedules, calculation input provenance, financial policies, external filings,
   malware scanning, and real email delivery need owner-approved definitions/providers.
 
-Read-only post-initialization checks confirmed all seven schemas, 80 tables, and the expected
-reference-data counts. Live Hibernate validation, Eureka service discovery, login, authorization,
-and Swagger tests remain pending. The original Eureka debugger launch ended without a responding
-port. After explicit user approval, one retry reported a started session, but the health endpoint
-refused connection and the debug session was no longer active. No current log explains why, and the
-observed Java process was not identifiable as Eureka. No business service was launched.
+Read-only post-initialization checks confirmed all seven schemas, 80 tables, and expected
+reference-data counts. Later Phase 22 work successfully verified a live Eureka/services/Swagger
+run, but those runtime results predate the current source changes. The latest read-only preflight
+still finds the old database schema and inactive stage permissions. Login and authenticated
+workflow behavior remain unverified. Do not apply migrations or seed access without separate
+authorization; see `PHASE_22_IMPLEMENTATION_REPORT.md` and the Swagger runtime checklist.
 
-Next, diagnose the unconfirmed Eureka launch; do not retry again until a cause is identified or
-another retry is explicitly requested. Before seeding, obtain approved employee/bank mappings and
-exact role grants. The database is initialized; do not rerun or alter it without approval.
+## Latest source-only update
+
+The last read-only database snapshot remains seven service schemas, 80 tables, and 103 permissions
+(101 active). The current source expects 83 tables and five additional report-stage permissions.
+Neither the Reporting schema proposal nor the five-permission migration has been applied; the
+employee/bank/role access proposal remains pending. No migration, seed, database write, or service
+restart occurred during the latest implementation work. The previous Hibernate and runtime checks
+pre-date the current Reporting source and must not be interpreted as validation of it. Review
+[the Phase 22 approval packet](proposals/phase22-runtime-approval-packet.md) before any separately
+authorized change.

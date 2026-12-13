@@ -6,14 +6,12 @@ import com.baseltrack.util.GatewayResponseUtil;
 import com.baseltrack.util.HeaderConstants;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
-import org.springframework.cloud.gateway.route.Route;
-import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
+import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.ReactiveSecurityContextHolder;
-import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
@@ -24,22 +22,24 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-@Component
 public class JwtAuthenticationFilter implements WebFilter {
     private final JwtService jwt;
     private final TargetedInternalRequestSigner signer;
     private final SessionVerificationClient sessionVerification;
     private final ObjectMapper objectMapper;
+    private final RouteLocator routeLocator;
 
     public JwtAuthenticationFilter(
             JwtService jwt,
             TargetedInternalRequestSigner signer,
             SessionVerificationClient sessionVerification,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            RouteLocator routeLocator) {
         this.jwt = jwt;
         this.signer = signer;
         this.sessionVerification = sessionVerification;
         this.objectMapper = objectMapper;
+        this.routeLocator = routeLocator;
     }
 
     @Override
@@ -83,8 +83,15 @@ public class JwtAuthenticationFilter implements WebFilter {
                             || !sessionId.equals(String.valueOf(validation.sessionId()))) {
                         return unauthorized(exchange, "Session is expired or revoked");
                     }
-                    return continueWithAuthentication(
-                            exchange, chain, correlationId, validation);
+                    return target(exchange).flatMap(target -> {
+                        if (target.isBlank()) {
+                            return GatewayResponseUtil.error(exchange, objectMapper,
+                                    HttpStatus.NOT_FOUND, "ROUTE_NOT_FOUND",
+                                    "No service route is configured for this request");
+                        }
+                        return continueWithAuthentication(
+                                exchange, chain, correlationId, validation, target);
+                    });
                 })
                 .onErrorResume(exception -> {
                     if (exception instanceof java.util.concurrent.TimeoutException) {
@@ -117,7 +124,8 @@ public class JwtAuthenticationFilter implements WebFilter {
             ServerWebExchange exchange,
             WebFilterChain chain,
             String correlationId,
-            SessionValidationResponse validation) {
+            SessionValidationResponse validation,
+            String target) {
         List<String> roles = validation.role() == null || validation.role().isBlank()
                 ? List.of() : List.of(validation.role());
         List<String> permissions = validation.permissions() == null
@@ -132,7 +140,7 @@ public class JwtAuthenticationFilter implements WebFilter {
         String bankValue = String.join(",", bankIds);
 
         ServerWebExchange mutated = sign(
-                exchange, correlationId, userId, username, roleValue,
+                exchange, target, correlationId, userId, username, roleValue,
                 permissionValue, bankValue, sessionId, validation.role());
         List<SimpleGrantedAuthority> authorities = new ArrayList<>();
         roles.forEach(role -> authorities.add(new SimpleGrantedAuthority(
@@ -147,6 +155,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 
     private ServerWebExchange sign(
             ServerWebExchange exchange,
+            String target,
             String correlationId,
             String userId,
             String username,
@@ -157,7 +166,6 @@ public class JwtAuthenticationFilter implements WebFilter {
             String role) {
         String timestamp = Long.toString(Instant.now().toEpochMilli());
         String nonce = UUID.randomUUID().toString();
-        String target = target(exchange);
         String signature = signer.sign(target,
                 exchange.getRequest().getMethod().name(),
                 exchange.getRequest().getURI().getRawPath(),
@@ -229,9 +237,12 @@ public class JwtAuthenticationFilter implements WebFilter {
         return values.stream().map(Object::toString).toList();
     }
 
-    private static String target(ServerWebExchange exchange) {
-        Route route = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
-        return route == null ? "unknown" : route.getId().replace("-docs", "");
+    private Mono<String> target(ServerWebExchange exchange) {
+        return routeLocator.getRoutes()
+                .filterWhen(route -> Mono.from(route.getPredicate().apply(exchange)))
+                .next()
+                .map(route -> route.getId().replace("-docs", ""))
+                .defaultIfEmpty("");
     }
 
     private static void removeUntrustedHeaders(HttpHeaders headers) {

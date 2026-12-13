@@ -1,6 +1,13 @@
 package com.baseltrack.config;
 
+import com.baseltrack.client.SessionVerificationClient;
+import com.baseltrack.security.GatewayAuthorizationManager;
 import com.baseltrack.security.JwtAuthenticationFilter;
+import com.baseltrack.security.JwtService;
+import com.baseltrack.security.TargetedInternalRequestSigner;
+import com.baseltrack.util.GatewayResponseUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -10,18 +17,22 @@ import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import org.springframework.security.web.server.authorization.ServerAccessDeniedHandler;
-import com.baseltrack.util.GatewayResponseUtil;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.baseltrack.security.GatewayAuthorizationManager;
 
 @Configuration
 @EnableWebFluxSecurity
 public class SecurityConfig {
     @Bean
-    SecurityWebFilterChain chain(ServerHttpSecurity http, JwtAuthenticationFilter filter,
+    SecurityWebFilterChain chain(ServerHttpSecurity http,
+                                 JwtService jwt,
+                                 TargetedInternalRequestSigner signer,
+                                 SessionVerificationClient sessionVerification,
+                                 ObjectMapper objectMapper,
+                                 RouteLocator routeLocator,
                                  GatewayAuthorizationManager authorizationManager,
                                  ServerAuthenticationEntryPoint entryPoint,
                                  ServerAccessDeniedHandler accessDeniedHandler) {
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
+                jwt, signer, sessionVerification, objectMapper, routeLocator);
         return http
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)

@@ -5,6 +5,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
+import org.springframework.cloud.gateway.route.RouteLocator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.baseltrack.client.SessionVerificationClient;
 import static org.mockito.Mockito.mock;
@@ -44,7 +45,8 @@ class GatewaySecurityContractTest {
                 new JwtService(secret, "baseltrack", "baseltrack-api"),
                 new TargetedInternalRequestSigner(secret, secret, secret, secret, secret, secret, secret),
                 mock(SessionVerificationClient.class),
-                new ObjectMapper());
+                new ObjectMapper(),
+                mock(RouteLocator.class));
         MockServerWebExchange exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.get("/api/users")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer invalid"));
@@ -62,7 +64,8 @@ class GatewaySecurityContractTest {
                 new JwtService(secret, "baseltrack", "baseltrack-api"),
                 new TargetedInternalRequestSigner(secret, secret, secret, secret, secret, secret, secret),
                 mock(SessionVerificationClient.class),
-                new ObjectMapper());
+                new ObjectMapper(),
+                mock(RouteLocator.class));
         MockServerWebExchange exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.get("/actuator/health/readiness")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer untrusted")
@@ -88,7 +91,8 @@ class GatewaySecurityContractTest {
                 new JwtService(secret, "baseltrack", "baseltrack-api"),
                 new TargetedInternalRequestSigner(secret, secret, secret, secret, secret, secret, secret),
                 mock(SessionVerificationClient.class),
-                new ObjectMapper());
+                new ObjectMapper(),
+                mock(RouteLocator.class));
         MockServerWebExchange exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.get("/identity-service/v3/api-docs"));
         AtomicBoolean continued = new AtomicBoolean();

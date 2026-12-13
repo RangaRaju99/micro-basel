@@ -3,13 +3,15 @@
 > **Historical inventory warning:** The per-route classifications below were captured before the
 > subsequent service-domain and security changes. Their `Implementation`, `Security`, `Validation`,
 > and `Missing requirements` values are not current verification and must not be used to assess
-> present behavior. The 242 count is a documented route-position inventory, not a live generated
-> OpenAPI operation count or proof of end-to-end behavior.
+> present behavior. The 242 route positions are historical, not the current live API count.
 >
 > For the current source-level Gateway permission matcher, see
 > [GATEWAY_AUTHORIZATION_MATRIX.md](GATEWAY_AUTHORIZATION_MATRIX.md). Runtime routing, downstream
-> authorization, generated OpenAPI, database behavior, and Swagger end-to-end checks remain
-> unverified unless separately reported as such.
+> authorization and business behavior must be assessed from the current source and live OpenAPI.
+> The latest live comparison found 250 operations: 236 exact method/path matches to this inventory,
+> six historical paths absent, and 14 live-only paths. See
+> [OPENAPI_242_CONTRACT_MATRIX.md](OPENAPI_242_CONTRACT_MATRIX.md) and the
+> [complete Swagger reference](swagger-testing/05-COMPLETE-API-TESTING-REFERENCE.md).
 
 ## Legacy phase snapshots
 
@@ -264,3 +266,21 @@ Do not treat their old implementation status claims as current facts.
 ## Count
 
 Total rows: 242.
+
+## Current Reporting source disposition
+
+This source-level update supersedes the historical classifications for Reporting routes above.
+It is not evidence of live database, authenticated Swagger, or service-to-service runtime behavior.
+
+| Route family | Current source behavior | Verification / dependency |
+|---|---|---|
+| `POST /api/reports/generate`, `POST /api/reports/{reportId}/regenerate` | New report records remain `BLOCKED`; no workflow is created. Regeneration is rejected until upstream correction evidence and the approved calculation handoff exist. Client-supplied calculation IDs are not persisted as verified lineage. | Focused `ReportServiceImplPhase18Test`; Calculation snapshot contract and renderer are unavailable. |
+| `POST /api/workflows` | Direct workflow creation is rejected; workflow creation requires a verified generated file and current eligible version. | Focused `ReportWorkflowServiceTest`; the current generation path cannot satisfy the prerequisite. |
+| Workflow approve/reject | Fixed sequence, authenticated role/permission, bank scope, assignment, current report version, maker-checker and persisted decision history are checked. Rejection terminally closes that workflow version. | Focused workflow tests; no live workflow rows or authenticated runtime verification. |
+| `POST /api/reports/{reportId}/submit` | Internal submission requires current Risk, Finance, Compliance, Management and system-gate evidence, a distinct Management authorizer, and an authorized Reporting Analyst executor. It never means external filing. | Focused test verifies creator may execute while distinct approvers authorize; database migration remains unapplied. |
+| Query raise/assign/respond/resolve/accept/reopen | Queries are restricted to post-submission review. `RESOLVED` remains active until an independent reviewer accepts it; report changes and individual delegation fail closed without verified upstream/Identity contracts. | Focused workflow tests; Identity eligibility and correction contracts remain pending. |
+| Report/export/download and supporting documents | Export/download do not claim a successful output without the approved renderer/file service. Supporting-document storage and malware verification remain unavailable. | Source-level only; external storage/scanning providers are not configured. |
+| Report/workflow lists, dashboards, and audit | Current query paths are bank-scoped at the repository/database level; existing list response shapes are retained. Page/size is not defined by the present API contract. | Unit-level source checks only; Hibernate/database validation remains pending for the current schema. |
+
+See [the Phase 22 approval packet](./proposals/phase22-runtime-approval-packet.md) for unapplied migration
+requirements and the missing upstream contracts.

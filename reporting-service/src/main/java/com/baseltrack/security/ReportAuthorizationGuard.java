@@ -5,18 +5,59 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
 
+import java.util.Set;
+
 @Component
 public class ReportAuthorizationGuard {
     private static final AntPathMatcher PATHS = new AntPathMatcher();
 
     public boolean isAllowed(String method, String path, Authentication authentication) {
-        String permission = requiredPermission(method, path);
-        if (permission == null || authentication == null || !authentication.isAuthenticated()) {
+        Set<String> permissions = requiredPermissions(method, path);
+        if (permissions.isEmpty() || authentication == null || !authentication.isAuthenticated()) {
             return false;
         }
-        return authentication.getAuthorities().contains(
+        boolean hasPermission = permissions.stream().anyMatch(permission ->
+                authentication.getAuthorities().contains(new SimpleGrantedAuthority(permission)));
+        boolean admin = authentication.getAuthorities().contains(
                 new SimpleGrantedAuthority("ROLE_ADMIN"))
-                || authentication.getAuthorities().contains(new SimpleGrantedAuthority(permission));
+                && !isStageRestrictedPath(method, path);
+        return hasPermission || admin;
+    }
+
+    private static Set<String> requiredPermissions(String method, String path) {
+        if (matches(method, path, "POST", "/api/workflows/{workflowId}/approve")
+                || matches(method, path, "POST", "/api/workflows/{workflowId}/reject")) {
+            return Set.of(
+                    "REPORT_RISK_REVIEW",
+                    "REPORT_FINANCE_REVIEW",
+                    "REPORT_COMPLIANCE_APPROVE",
+                    "REPORT_MANAGEMENT_APPROVE",
+                    "REPORT_REGULATORY_REVIEW");
+        }
+        if (matches(method, path, "POST", "/api/workflows/{workflowId}/queries")
+                || matches(method, path, "POST", "/api/workflows/{workflowId}/queries/{queryId}/accept")
+                || matches(method, path, "POST", "/api/workflows/{workflowId}/queries/{queryId}/reopen")) {
+            return Set.of("REPORT_REGULATORY_REVIEW");
+        }
+        if (matches(method, path, "POST", "/api/workflows/{workflowId}/queries/{queryId}/assign")
+                || matches(method, path, "POST", "/api/workflows/{workflowId}/queries/{queryId}/resolve")) {
+            return Set.of("QUERY_UPDATE");
+        }
+        if (matches(method, path, "POST", "/api/workflows/{workflowId}/queries/{queryId}/responses")) {
+            return Set.of(
+                    "SOURCE_SYSTEM_UPDATE", "DATA_FEED_UPDATE", "SUBMISSION_REPROCESS",
+                    "DQ_UPDATE", "RECONCILIATION_EXECUTE", "EXCEPTION_CREATE",
+                    "REPORT_REQUEST_UPDATE", "REPORT_GENERATE", "CALCULATION_EXECUTE",
+                    "CALCULATION_APPROVE", "REPORT_COMPLIANCE_APPROVE");
+        }
+        String permission = requiredPermission(method, path);
+        return permission == null ? Set.of() : Set.of(permission);
+    }
+
+    private static boolean isStageRestrictedPath(String method, String path) {
+        return matches(method, path, "POST", "/api/workflows/{workflowId}/approve")
+                || matches(method, path, "POST", "/api/workflows/{workflowId}/reject")
+                || path.matches("/api/workflows/[^/]+/queries(?:/.*)?");
     }
 
     private static String requiredPermission(String method, String path) {

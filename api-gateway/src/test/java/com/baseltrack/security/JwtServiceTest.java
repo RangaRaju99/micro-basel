@@ -42,6 +42,12 @@ class JwtServiceTest {
     }
 
     @Test
+    void rejectsExpiredAccessToken() {
+        assertThrows(JwtException.class, () -> service.validate(
+                token("HS256", ISSUER, AUDIENCE, Instant.now().minusSeconds(1))));
+    }
+
+    @Test
     void rejectsNonHs256Algorithm() {
         assertThrows(JwtException.class, () -> service.validate(token("HS384", ISSUER, AUDIENCE)));
     }
@@ -66,12 +72,16 @@ class JwtServiceTest {
     }
 
     private static String token(String algorithm, String issuer, String audience) {
+        return token(algorithm, issuer, audience, Instant.now().plusSeconds(300));
+    }
+
+    private static String token(String algorithm, String issuer, String audience, Instant expiresAt) {
         return Jwts.builder()
                 .subject("alice")
                 .issuer(issuer)
                 .audience().add(audience).and()
                 .issuedAt(Date.from(Instant.now()))
-                .expiration(Date.from(Instant.now().plusSeconds(300)))
+                .expiration(Date.from(expiresAt))
                 .claim("type", "access")
                 .claim("userId", "1")
                 .claim("sessionId", "session-1")

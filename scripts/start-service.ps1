@@ -9,7 +9,8 @@ param(
     [string]$EnvFile = ".env",
     [ValidateRange(30, 600)]
     [int]$HealthTimeoutSeconds = 180,
-    [string]$EurekaUrlOverride
+    [string]$EurekaUrlOverride,
+    [switch]$DisableDevelopmentSeed
 )
 
 $ErrorActionPreference = "Stop"
@@ -185,6 +186,9 @@ try {
     }
 
     & $loader -EnvFile $EnvFile -Service $Service
+    if ($DisableDevelopmentSeed -and $Service -ne "identity-service") {
+        throw "-DisableDevelopmentSeed is valid only for identity-service"
+    }
 
     if ($env:SPRING_PROFILES_ACTIVE -notmatch '(^|,)local(,|$)') {
         throw "Local startup requires SPRING_PROFILES_ACTIVE to include local"
@@ -201,13 +205,17 @@ try {
         [Environment]::SetEnvironmentVariable($name, "false", "Process")
     }
     $seedSetting = [Environment]::GetEnvironmentVariable("DEVELOPMENT_USER_SEED_ENABLED", "Process")
-    if ($seedSetting -match '^(true|1|yes)$') {
+    if ($DisableDevelopmentSeed) {
+        [Environment]::SetEnvironmentVariable("DEVELOPMENT_USER_SEED_ENABLED", "false", "Process")
+    }
+    elseif ($seedSetting -match '^(true|1|yes)$') {
         throw "Development seeding is enabled in the environment; disable it before startup"
     }
     [Environment]::SetEnvironmentVariable("DEVELOPMENT_USER_SEED_ENABLED", "false", "Process")
     foreach ($name in @(
         "DEFAULT_EMPLOYEE_PASSWORD", "DEVELOPMENT_EMPLOYEES_JSON",
-        "DEVELOPMENT_ROLE_PERMISSIONS_JSON"
+        "DEVELOPMENT_ROLE_PERMISSIONS_JSON", "DEVELOPMENT_BANKS_JSON",
+        "DEVELOPMENT_USER_SEED_DRY_RUN"
     )) {
         [Environment]::SetEnvironmentVariable($name, $null, "Process")
     }

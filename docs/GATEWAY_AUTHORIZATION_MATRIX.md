@@ -3,9 +3,10 @@
 ## Enforcement
 
 `GatewayAuthorizationManager` applies method-and-path authorization using the current authenticated
-authorities. `ROLE_ADMIN` is an explicit override; otherwise the caller must have the mapped
-permission. Unmapped paths and missing authentication are denied. Patterns using `/**` are the
-implemented URL families, not a claim that every route has been independently runtime-tested.
+authorities. `ROLE_ADMIN` is an explicit override except for report workflow stage decisions and
+queries; otherwise the caller must have the mapped permission. Unmapped paths and missing
+authentication are denied. Patterns using `/**` are the implemented URL families, not a claim that
+every route has been independently runtime-tested.
 
 The route matcher is first-match. More specific action mappings (upload/export, schedule,
 submission, calculation approval, report/workflow lifecycle actions, and the source-system feed
@@ -57,8 +58,9 @@ deny-by-default behavior.
 | Report audit | `GET /api/reports/audit` | `AUDIT_READ` |
 | Supporting documents | `POST /api/reports/{reportId}/supporting-documents`; `POST`, `GET`, or `DELETE /api/supporting-documents/**` | `DOCUMENT_CREATE`, `DOCUMENT_CREATE`, `DOCUMENT_READ`, `DOCUMENT_DELETE` respectively |
 | Reporting dashboard | `GET /api/reporting/dashboard` | `REPORT_READ` |
-| Workflows and stages | `POST /api/workflows`; assign/reassign or approve/reject actions; `GET /api/workflows/**` or `/api/workflow-stage-masters/**` | `WORKFLOW_CREATE`, `WORKFLOW_ASSIGN`, `WORKFLOW_APPROVE`, `WORKFLOW_READ` respectively |
-| Queries | `POST` or `PUT`, `GET`, or `DELETE /api/queries/**` | `QUERY_UPDATE`, `QUERY_READ`, `QUERY_DELETE` respectively |
+| Workflows and stages | `POST /api/workflows`; assign/reassign; approve/reject; `GET /api/workflows/**` or `/api/workflow-stage-masters/**` | `WORKFLOW_CREATE`, `WORKFLOW_ASSIGN`, one of the five `REPORT_*` stage permissions, or `WORKFLOW_READ` respectively; Reporting verifies the exact stage role and permission |
+| Reporting workflow queries | `POST /api/workflows/{workflowId}/queries` and query accept/reopen; query assign/resolve; delegated response; query/history reads | `REPORT_REGULATORY_REVIEW`; `QUERY_UPDATE`; one of the approved delegated correction permissions; `WORKFLOW_READ` for GET routes. Reporting adds exact-role and workflow-state checks. `ROLE_ADMIN` cannot bypass these checks |
+| Legacy query API | `POST` or `PUT`, `GET`, or `DELETE /api/queries/**` | `QUERY_UPDATE`, `QUERY_READ`, `QUERY_DELETE` respectively |
 
 ## Public and operational routes
 
@@ -68,10 +70,11 @@ Internal session validation and audit-receiver routes are not public Gateway bus
 
 ## Verification boundary
 
-The matrix reflects the source matcher; it does not claim each protected route was exercised live.
-Targeted Gateway and Reporting authorization tests pass after the RBAC changes, and the migration
-deactivating the legacy broad report/workflow permissions has been applied and verified. Phase 22
-runtime checks verified Gateway health/readiness, Swagger UI, and all seven OpenAPI documents,
-including requests with an invalid bearer header. Database-backed session validation and
-end-to-end authorization through Swagger remain unverified pending approved employee, bank, and
-role mappings.
+The matrix reflects the current source matcher; it does not claim each protected route was
+exercised live. The current local database has 83 application tables, the workflow schema and all
+108 permission rows (106 active). The approved development users, banks and role mappings are
+provisioned. Runtime verification covered health/readiness, Eureka registration, Gateway Swagger,
+all seven proxied OpenAPI documents, authentication, permission denials, bank scope, refresh
+rotation and logout. Business workflow execution remains blocked by missing approved business
+inputs and external providers. `POST /api/notifications/send` is present in OpenAPI but has no
+Gateway permission mapping and is denied by default.

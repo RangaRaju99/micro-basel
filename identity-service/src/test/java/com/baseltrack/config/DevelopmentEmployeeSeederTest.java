@@ -26,6 +26,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -45,9 +46,9 @@ class DevelopmentEmployeeSeederTest {
         DevelopmentEmployeeSeeder seeder = new DevelopmentEmployeeSeeder(
                 new ObjectMapper(), users, roles, permissions, userRoles, rolePermissions,
                 banks, bankAccess, policies, new BCryptPasswordEncoder(),
-                "", "", "");
+                "", "", "", "", false);
 
-        seeder.run(null);
+        seeder.run(new DefaultApplicationArguments());
 
         verify(users, times(11)).existsByUsername(anyString());
         verifyNoInteractions(roles, permissions, userRoles, rolePermissions, banks, bankAccess, policies);
@@ -89,10 +90,12 @@ class DevelopmentEmployeeSeederTest {
                 new ObjectMapper(), users, roles, permissions, userRoles, rolePermissions,
                 banks, bankAccess, policies, new BCryptPasswordEncoder(),
                 "Dev-Only-Password-123",
-                "{\"EMP1002\":{\"email\":\"employee@example.test\",\"bankCodes\":[\"DEMO001\"]}}",
-                "{\"Regulatory Admin\":[\"APPROVED_PERMISSION\"]}");
+                "{\"EMP1002\":{\"email\":\"emp1002@example.invalid\",\"bankCodes\":[\"DEMO001\"]}}",
+                approvedRolePermissions(),
+                approvedBanks(),
+                false);
 
-        assertThrows(IllegalStateException.class, () -> seeder.run(null));
+        assertThrows(IllegalStateException.class, () -> seeder.run(approvedArguments()));
 
         verify(roles, never()).save(any(Role.class));
         verify(rolePermissions, never()).save(any(RolePermission.class));
@@ -121,15 +124,133 @@ class DevelopmentEmployeeSeederTest {
                 new ObjectMapper(), users, roles, permissions, userRoles, rolePermissions,
                 banks, bankAccess, policies, new BCryptPasswordEncoder(),
                 "Dev-Only-Password-123",
-                "{\"EMP1002\":{\"email\":\"employee@example.test\",\"bankCodes\":[\"UNKNOWN\"]}}",
-                "{\"Regulatory Admin\":[\"APPROVED_PERMISSION\"]}");
+                "{\"EMP1002\":{\"email\":\"emp1002@example.invalid\",\"bankCodes\":[\"UNKNOWN\"]}}",
+                approvedRolePermissions(),
+                approvedBanks(),
+                false);
 
-        assertThrows(IllegalStateException.class, () -> seeder.run(null));
+        assertThrows(IllegalStateException.class, () -> seeder.run(approvedArguments()));
 
         verify(roles, never()).save(any(Role.class));
         verify(rolePermissions, never()).save(any(RolePermission.class));
         verify(users, never()).save(any());
         verify(userRoles, never()).save(any());
         verify(bankAccess, never()).save(any());
+    }
+
+    @Test
+    void requiresDedicatedApprovalForAnyDatabaseMutation() {
+        UserRepository users = org.mockito.Mockito.mock(UserRepository.class);
+        when(users.existsByUsername(anyString())).thenReturn(false);
+        DevelopmentEmployeeSeeder seeder = new DevelopmentEmployeeSeeder(
+                new ObjectMapper(),
+                users,
+                org.mockito.Mockito.mock(RoleRepository.class),
+                org.mockito.Mockito.mock(PermissionRepository.class),
+                org.mockito.Mockito.mock(UserRoleRepository.class),
+                org.mockito.Mockito.mock(RolePermissionRepository.class),
+                org.mockito.Mockito.mock(BankRepository.class),
+                org.mockito.Mockito.mock(UserBankAccessRepository.class),
+                org.mockito.Mockito.mock(PasswordPolicyRepository.class),
+                new BCryptPasswordEncoder(),
+                "",
+                "",
+                "",
+                "",
+                false);
+
+        IllegalStateException failure = assertThrows(
+                IllegalStateException.class,
+                () -> seeder.run(new DefaultApplicationArguments()));
+
+        org.junit.jupiter.api.Assertions.assertTrue(
+                failure.getMessage().contains("dedicated approved bootstrap command"));
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void validatesCompleteProposalWithoutWritingDatabaseRows() {
+        UserRepository users = org.mockito.Mockito.mock(UserRepository.class);
+        RoleRepository roles = org.mockito.Mockito.mock(RoleRepository.class);
+        PermissionRepository permissions = org.mockito.Mockito.mock(PermissionRepository.class);
+        UserRoleRepository userRoles = org.mockito.Mockito.mock(UserRoleRepository.class);
+        RolePermissionRepository rolePermissions = org.mockito.Mockito.mock(RolePermissionRepository.class);
+        BankRepository banks = org.mockito.Mockito.mock(BankRepository.class);
+        UserBankAccessRepository bankAccess = org.mockito.Mockito.mock(UserBankAccessRepository.class);
+        PasswordPolicyRepository policies = org.mockito.Mockito.mock(PasswordPolicyRepository.class);
+        Permission permission = new Permission();
+        permission.setCode("APPROVED_PERMISSION");
+        when(users.existsByUsername(anyString())).thenReturn(false);
+        when(users.existsByEmailIgnoreCase(anyString())).thenReturn(false);
+        when(policies.findById(1L)).thenReturn(Optional.of(new PasswordPolicy()));
+        when(permissions.findByCode("APPROVED_PERMISSION")).thenReturn(Optional.of(permission));
+        when(permissions.findAll()).thenReturn(List.of(permission));
+        when(banks.findByCode(anyString())).thenReturn(Optional.empty());
+
+        DevelopmentEmployeeSeeder seeder = new DevelopmentEmployeeSeeder(
+                new ObjectMapper(), users, roles, permissions, userRoles, rolePermissions,
+                banks, bankAccess, policies, new BCryptPasswordEncoder(),
+                "Dev-Only-Password-123",
+                allEmployees(),
+                approvedRolePermissions(),
+                approvedBanks(),
+                true);
+
+        seeder.run(new DefaultApplicationArguments());
+
+        verify(banks, never()).save(any(Bank.class));
+        verify(roles, never()).save(any(Role.class));
+        verify(rolePermissions, never()).save(any(RolePermission.class));
+        verify(users, never()).save(any());
+        verify(userRoles, never()).save(any());
+        verify(bankAccess, never()).save(any());
+    }
+
+    private static DefaultApplicationArguments approvedArguments() {
+        return new DefaultApplicationArguments("--approved-development-bootstrap");
+    }
+
+    private static String approvedBanks() {
+        return """
+                {
+                  "DEMO001":{"bankName":"BaselTrack Demo Bank","country":"India","status":"ACTIVE"},
+                  "DEMO002":{"bankName":"BaselTrack Test Bank","country":"India","status":"ACTIVE"}
+                }
+                """;
+    }
+
+    private static String approvedRolePermissions() {
+        return """
+                {
+                  "Regulatory Admin":["APPROVED_PERMISSION"],
+                  "Data Operations Analyst":["APPROVED_PERMISSION"],
+                  "Data Quality Analyst":["APPROVED_PERMISSION"],
+                  "Regulatory Reporting Analyst":["APPROVED_PERMISSION"],
+                  "Risk Analyst":["APPROVED_PERMISSION"],
+                  "Finance Approver":["APPROVED_PERMISSION"],
+                  "Compliance Officer":["APPROVED_PERMISSION"],
+                  "Senior Manager":["APPROVED_PERMISSION"],
+                  "Auditor":["APPROVED_PERMISSION"],
+                  "Regulatory Reviewer":["APPROVED_PERMISSION"]
+                }
+                """;
+    }
+
+    private static String allEmployees() {
+        StringBuilder json = new StringBuilder("{");
+        for (int number = 1; number <= 11; number++) {
+            if (number > 1) {
+                json.append(',');
+            }
+            String employeeId = "EMP" + (1000 + number);
+            String bankCodes = number == 1 || number == 2 || number == 10
+                    ? "[\"DEMO001\",\"DEMO002\"]"
+                    : "[\"DEMO001\"]";
+            json.append('"').append(employeeId).append("\":{\"email\":\"")
+                    .append(employeeId.toLowerCase())
+                    .append("@example.invalid\",\"bankCodes\":")
+                    .append(bankCodes).append('}');
+        }
+        return json.append('}').toString();
     }
 }

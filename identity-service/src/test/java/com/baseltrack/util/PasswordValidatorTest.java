@@ -19,6 +19,14 @@ class PasswordValidatorTest {
                 () -> PasswordValidator.validate("securepassword", policy()));
     }
 
+    @Test
+    void rejectsPasswordBeyondBcryptUtf8InputLimit() {
+        String password = "Aa1!" + "x".repeat(69);
+
+        assertThrows(InvalidPasswordException.class,
+                () -> PasswordValidator.validate(password, policy()));
+    }
+
     private static PasswordPolicy policy() {
         PasswordPolicy policy = new PasswordPolicy();
         policy.setMinimumLength(8);

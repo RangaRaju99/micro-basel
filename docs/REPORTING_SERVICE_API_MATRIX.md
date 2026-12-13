@@ -1,6 +1,15 @@
 # Reporting Service API Matrix
 
-All 41 routes are mapped to four module-specific controllers and `ReportServiceImpl`.
+The 41 route positions below are the historical inventory. Current live OpenAPI publishes 49
+Reporting operations: 37 historical method/path pairs remain live, four historical paths are
+absent, and 12 operations are live-only. See the
+[current inventory reconciliation](OPENAPI_242_CONTRACT_MATRIX.md) and
+[complete live API reference](swagger-testing/05-COMPLETE-API-TESTING-REFERENCE.md).
+
+The 12 live-only operations comprise eight workflow-query operations, `POST /api/report-template-copies`,
+`GET /api/workflows/{workflowId}/approval-history`, `GET /api/reports/audit`, and
+`GET /api/reporting/dashboard`. Four historical paths are no longer in live OpenAPI; do not use
+the route positions below as a current request catalog.
 
 ## Status summary
 

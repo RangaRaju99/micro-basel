@@ -1,6 +1,15 @@
 # Notification Service API Matrix
 
-All 32 `NOTIFICATION-01` through `NOTIFICATION-32` route positions are mapped to `QueryController`.
+The 32 route positions below are the historical inventory. Current live OpenAPI publishes 32
+operations: 30 historical method/path pairs remain live, two historical paths are absent, and two
+operations are live-only. See the
+[current inventory reconciliation](OPENAPI_242_CONTRACT_MATRIX.md) and
+[complete live API reference](swagger-testing/05-COMPLETE-API-TESTING-REFERENCE.md).
+
+The live-only operations are `POST /api/notifications/send` and `GET /api/queries/aging`.
+Historical `POST /api/queries/{queryId}/notify` and `GET /api/queries/aging-report` are not
+published. `POST /api/notifications/send` currently has no Gateway permission mapping and is
+denied by the Gateway's default-deny matcher; an external delivery provider is also unavailable.
 
 | API | Method | Endpoint | Status |
 |---|---|---|---|

@@ -42,17 +42,17 @@ Required database state:
 - Tables and entity mappings match the prepared SQL scripts.
 - Read-only verification is approved before schema or seed execution.
 
-Read-only inspection verified PostgreSQL connectivity. The explicitly approved initialization
-and RBAC migration are already applied; read-only checks confirmed seven schemas, 80 tables, and
-103 permission rows (101 active). Do not rerun initialization or migrations without separate
-approval.
+Read-only inspection verified PostgreSQL connectivity. The current local database has seven
+schemas, 83 application tables, 108 permission rows (106 active), the Reporting workflow schema,
+16 active roles, 11 active development users, two banks and seven Configuration modules. Do not
+rerun initialization or migrations against this database.
 
-```powershell
-.\scripts\initialize-baseltrack.ps1 -Approved
-```
+The initializer is for an explicitly approved fresh/local setup only; it is not part of Swagger
+testing and must not be rerun against the current initialized database.
 
-It creates schemas, tables, indexes, migrations, and reference catalog data in a single transaction.
-It does not create database roles or grants. The current database has already been initialized.
+For a fresh, explicitly approved setup, the initializer creates schemas, tables, indexes,
+migrations and reference catalog data in a transaction; it does not create database roles or
+grants. The current database is already initialized.
 
 ## 2. Eureka
 
@@ -105,12 +105,18 @@ for Reconciliation API 4.18.
 
 ## 4. Initial identity data
 
-Development seeding is opt-in and only runs with the `local` Spring profile. To seed the eleven
-specified employee IDs, supply privately:
+The current local database already contains the approved eleven development identities, two banks,
+their roles, permission mappings and bank scopes. Do not run the seed workflow again against this
+database. The following settings apply only to a separately approved new local database.
+
+Development seeding is opt-in and only runs with the `local` Spring profile. For a new environment,
+supply privately:
 
 - `DEFAULT_EMPLOYEE_PASSWORD`, meeting the current password policy.
-- `DEVELOPMENT_EMPLOYEES_JSON`, mapping each employee ID to its approved email and existing,
-  active bank **codes** (not database IDs).
+- `DEVELOPMENT_EMPLOYEES_JSON`, mapping each employee ID to its approved email and active bank
+  **codes** (not database IDs). A code must already exist or be included in the separately approved
+  `DEVELOPMENT_BANKS_JSON` fixtures.
+- `DEVELOPMENT_BANKS_JSON`, containing only exact bank fixtures approved for that new environment.
 - `DEVELOPMENT_ROLE_PERMISSIONS_JSON`, mapping each non-Super-Admin role to existing permission codes.
 - `DEVELOPMENT_USER_SEED_ENABLED=true` only when those mappings are approved.
 
@@ -121,9 +127,8 @@ permissions only when the role is newly created; an existing Super Admin must al
 active permission. Obtain explicit approval before granting this elevated access. Backend
 maker-checker checks still apply.
 
-The supplied common development password is shorter than the active 12-character minimum. Choose
-a new private development-only password that is 12-128 characters and includes uppercase,
-lowercase, a digit, and a special character. Do not reuse the value from the supplied reference.
+Choose a private development-only password that is 12-128 characters and includes uppercase,
+lowercase, a digit, and a special character.
 
 The following is a **shape-only template**, not approved access data. Replace every placeholder
 with privately approved values. Emails use the reserved `.invalid` domain so they cannot be
@@ -148,16 +153,17 @@ below will fail validation until replaced with real approved local data.
 }
 ```
 
-The complete unapproved candidate for `DEVELOPMENT_ROLE_PERMISSIONS_JSON` is in the
-[RBAC permission matrix](RBAC_PERMISSION_MATRIX.md). It uses existing permission codes, but several
-codes combine approval with general write/execute operations. Do not copy it until an access owner
-approves the exact list or approves a narrower permission-model change.
+The owner-approved development mappings are recorded in
+`docs/proposals/development-access-proposal.json` and are provisioned in the current database. The
+workflow implementation includes these five stage-specific permissions:
+`REPORT_RISK_REVIEW`, `REPORT_FINANCE_REVIEW`, `REPORT_COMPLIANCE_APPROVE`,
+`REPORT_MANAGEMENT_APPROVE`, and `REPORT_REGULATORY_REVIEW`. They are enforced by both Gateway and
+Reporting. The current database has 108 permission rows (106 active) and 83 tables, including the
+workflow schema and query/history tables.
 
-In `.env`, set each JSON object as a compact one-line value only after approval. The permission
-catalog contains 103 codes (101 active); no bank-code assignments or role grants are approved yet.
-The reference explicitly says not to invent bank assignments or permission codes. Do not enable
-seeding if an employee's email, active bank code, role permissions, or development password is
-unknown.
+For a new environment, configure JSON values privately only after separate provisioning
+authorization and a passing read-only preflight. Do not edit the current `.env` or enable seeding
+for this Swagger guide.
 
 Do not provide real production passwords in chat or source files.
 
@@ -194,46 +200,24 @@ or:
 http://localhost:8080/swagger-ui/index.html
 ```
 
-Eureka is healthy and ready on port 8761 (PID 2996). All eight applications are registered `UP`,
-all health/readiness probes report `UP`, Gateway Swagger returns HTTP 200, and all seven proxied
-OpenAPI documents return HTTP 200 with non-empty operation paths. The startup scripts reuse a
-healthy Eureka instance and start business services sequentially, waiting for health, readiness,
-and Eureka registration. Gateway starts last.
+Current verification found Eureka ready, all eight applications registered `UP`, all health/readiness
+probes healthy, and Gateway Swagger plus all seven proxied OpenAPI documents returning HTTP 200.
+The current local database contains the applied workflow migrations and provisioned access.
 
 ```powershell
 .\scripts\start-eureka.ps1
 .\scripts\start-business-services.ps1
 ```
 
-The application seeder remains disabled. The local startup scripts force
-`DEVELOPMENT_USER_SEED_ENABLED=false`, reject an enabled seed flag, and do not provide a seed
-switch. Do not work around this guard: exact employee emails, active bank codes, and role grants
-remain unapproved. A future seeding workflow requires explicit approval and a deliberate launcher
-change.
+The startup scripts reuse healthy services and keep development seeding disabled. Do not run the
+initializer or seeder against this provisioned database. The approved banks are `DEMO001` and
+`DEMO002`; retrieve their environment-specific numeric IDs through an authorized API response.
 
-The candidate codes `DEMO001` and `DEMO002` are review-only suggestions from the supplied
-reference; neither bank exists in the database. Approve each bank's name/code and each employee's
-bank scope before creating records. Do not replace the bank-code placeholders with guessed codes.
-
-### Post-approval Swagger verification plan
-
-After an access owner approves the mappings and a separately authorized seed workflow is run:
-
-1. Log in using one approved development account and confirm the access token is returned without
-   being written to application logs or source files.
-2. Verify a permitted read through Gateway and confirm a user lacking that permission receives
-   `403` for the same operation.
-3. Verify bank-scoped reads allow only the approved bank IDs; a second bank must be denied.
-4. Confirm client-supplied identity headers cannot change the user, role, permissions, or bank
-   scope seen by a business service.
-5. Refresh once, verify rotation invalidates the prior refresh token, then verify logout/revocation
-   prevents subsequent access.
-6. Verify expired access/session tokens fail closed and public Swagger/OpenAPI endpoints remain
-   available without a bearer token.
-
-Do not run this plan or create accounts until the employee/bank/role approvals exist. Supported
-financial and regulatory operations remain blocked until their required approved business inputs
-are also configured.
+Authentication, role denials, bank scope, refresh rotation and logout were verified. Business
+workflow execution remains blocked by missing approved inputs and providers; see the
+[complete Swagger guide](BASELTRACK_COMPLETE_SWAGGER_TESTING_GUIDE.md) and
+[Phase 22 report](PHASE_22_IMPLEMENTATION_REPORT.md). Do not send internal identity headers or
+perform state-changing business requests without explicit test authorization.
 
 ## 7. Optional runtime settings
 
@@ -274,6 +258,10 @@ These are required for complete workflows, not merely Swagger startup:
 - Malware-scanning provider
 - SMTP, SMS or push provider, if approved
 - External reporting-filing endpoint
+- Separate authorization to apply the database migrations and to provision local access.
+- A private development-only password that satisfies the current policy.
+- Approved financial policies, input provenance, filing, malware-scanning, and external-notification
+  providers; related operations remain blocked until configured.
 
 Missing business definitions must remain blocked rather than invented.
 
@@ -312,3 +300,17 @@ Malware scanner available:
 External filing provider available:
 SMTP/SMS/push provider available:
 ```
+
+## Current Reporting source gate
+
+The current report-generation path does not trust or persist a client-supplied calculation ID and
+remains blocked until an approved Calculation snapshot handoff and real renderer exist.
+Exports/downloads do not return placeholder success responses. Internal submission is distinct
+from external filing. Resolved queries require independent reviewer acceptance, and individual
+assignment/delegation requires an approved Identity eligibility contract.
+
+The workflow schema and stage-permission migrations are applied locally. Report generation and
+individual assignment remain fail-closed because their approved Calculation snapshot and Identity
+eligibility contracts are unavailable. No migrations, provisioning or service restarts are part of
+Swagger testing. See [the approval packet](proposals/phase22-runtime-approval-packet.md) and the
+current [API traceability disposition](API_TRACEABILITY_MATRIX.md#current-reporting-source-disposition).

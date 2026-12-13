@@ -2,34 +2,38 @@
 
 ## Verification
 
-Fresh results from `mvn -DskipTests=false test`, followed by `mvn jacoco:report`. Counters below
-are summed from the nine service-level JaCoCo XML reports.
+Fresh results from a clean full-reactor `mvn clean verify` in an isolated build workspace.
+All nine service modules completed successfully, including Spring Boot repackage; the running
+services' JARs were not written by the build. Counters below are summed from the nine service-level
+JaCoCo XML reports.
 
 | Metric | Covered | Missed | Total | Coverage |
 |---|---:|---:|---:|---:|
-| Instructions | 17,521 | 36,793 | 54,314 | 32.26% |
-| Lines | 3,063 | 4,063 | 7,126 | 42.98% |
-| Branches | 974 | 2,828 | 3,802 | 25.62% |
+| Instructions | 20,018 | 38,024 | 58,042 | 34.49% |
+| Lines | 3,572 | 4,490 | 8,062 | 44.31% |
+| Branches | 1,165 | 2,995 | 4,160 | 28.00% |
 
 ## Required targets
 
-- Line coverage: 95% minimum; not achieved (42.98%).
-- Branch coverage: 90% minimum; not achieved (25.62%).
+- Line coverage: 95% minimum; not achieved (44.31%).
+- Branch coverage: 90% minimum; not achieved (28.00%).
 
 ## Test results
 
 | Module | Tests |
 |---|---:|
 | eureka-server | 5 |
-| api-gateway | 23 |
-| identity-service | 368 |
+| api-gateway | 24 |
+| identity-service | 373 |
 | configuration-service | 284 |
 | ingestion-service | 338 |
 | calculation-service | 309 |
 | reconciliation-service | 373 |
-| reporting-service | 390 |
+| reporting-service | 402 |
 | notification-service | 306 |
-| **Total** | **2,396** |
+| **Total** | **2,414** |
 
-All tests passed with zero failures, errors, or skips. The full-reactor build succeeded. Coverage
-targets remain incomplete; this report does not imply runtime, database, or Swagger verification.
+All 2,414 tests in 81 suites passed with zero failures, errors, or skips. The full-reactor clean
+verification completed with all modules successful. Coverage targets remain incomplete; database,
+runtime, and authenticated Swagger verification are reported separately in
+[PHASE_22_IMPLEMENTATION_REPORT.md](PHASE_22_IMPLEMENTATION_REPORT.md).

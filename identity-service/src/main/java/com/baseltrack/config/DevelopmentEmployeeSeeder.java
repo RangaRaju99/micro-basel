@@ -16,6 +16,7 @@ import com.baseltrack.repository.RoleRepository;
 import com.baseltrack.repository.UserBankAccessRepository;
 import com.baseltrack.repository.UserRepository;
 import com.baseltrack.repository.UserRoleRepository;
+import com.baseltrack.util.PasswordValidator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -26,6 +27,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -39,7 +42,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Profile("local")
 @ConditionalOnProperty(name = "app.development.user-seed.enabled", havingValue = "true")
 public class DevelopmentEmployeeSeeder implements ApplicationRunner {
+    private static final Logger log = LoggerFactory.getLogger(DevelopmentEmployeeSeeder.class);
     private static final String SUPER_ADMIN = "Super Admin";
+    private static final Set<String> DEVELOPMENT_BANK_CODES = Set.of("DEMO001", "DEMO002");
     private static final List<EmployeeRole> EMPLOYEES = List.of(
             new EmployeeRole("EMP1001", SUPER_ADMIN),
             new EmployeeRole("EMP1002", "Regulatory Admin"),
@@ -66,6 +71,8 @@ public class DevelopmentEmployeeSeeder implements ApplicationRunner {
     private final String defaultPassword;
     private final String employeesJson;
     private final String rolePermissionsJson;
+    private final String banksJson;
+    private final boolean dryRun;
 
     public DevelopmentEmployeeSeeder(
             ObjectMapper objectMapper,
@@ -80,7 +87,9 @@ public class DevelopmentEmployeeSeeder implements ApplicationRunner {
             PasswordEncoder passwordEncoder,
             @Value("${app.development.user-seed.password:}") String defaultPassword,
             @Value("${app.development.user-seed.employees:}") String employeesJson,
-            @Value("${app.development.user-seed.role-permissions:}") String rolePermissionsJson) {
+            @Value("${app.development.user-seed.role-permissions:}") String rolePermissionsJson,
+            @Value("${app.development.user-seed.banks:}") String banksJson,
+            @Value("${app.development.user-seed.dry-run:false}") boolean dryRun) {
         this.objectMapper = objectMapper;
         this.users = users;
         this.roles = roles;
@@ -94,6 +103,8 @@ public class DevelopmentEmployeeSeeder implements ApplicationRunner {
         this.defaultPassword = defaultPassword;
         this.employeesJson = employeesJson;
         this.rolePermissionsJson = rolePermissionsJson;
+        this.banksJson = banksJson;
+        this.dryRun = dryRun;
     }
 
     @Override
@@ -105,14 +116,34 @@ public class DevelopmentEmployeeSeeder implements ApplicationRunner {
         if (missingEmployees.isEmpty()) {
             return;
         }
+        if (!dryRun && (args == null || !args.containsOption("approved-development-bootstrap"))) {
+            throw new IllegalStateException(
+                    "Development access bootstrap requires the dedicated approved bootstrap command");
+        }
 
         PasswordPolicy passwordPolicy = passwordPolicies.findById(1L)
                 .orElseThrow(() -> new IllegalStateException("Identity password policy is not initialized"));
         validatePassword(defaultPassword, passwordPolicy);
 
         Map<String, EmployeeDetails> employeeDetails = parseEmployeeDetails(missingEmployees);
-        Map<String, List<String>> permissionCodes = parseRolePermissions(missingEmployees);
-        Map<String, List<Long>> employeeBankIds = validateUsers(missingEmployees, employeeDetails);
+        Map<String, List<String>> permissionCodes = parseRolePermissions();
+        Map<String, BankDetails> bankDetails = parseBankDetails();
+        Map<String, Bank> bankEntities = validateBanks(bankDetails);
+        Map<String, List<String>> employeeBankCodes =
+                validateUsers(missingEmployees, employeeDetails, bankEntities);
+        validateRoles(missingEmployees, permissionCodes);
+        if (dryRun) {
+            int assignmentCount = employeeBankCodes.values().stream().mapToInt(List::size).sum();
+            int newBanks = (int) bankEntities.values().stream().filter(bank -> bank.getId() == null).count();
+            int newRoles = (int) missingEmployees.stream().map(EmployeeRole::roleName).distinct()
+                    .filter(name -> roles.findByName(name).isEmpty()).count();
+            log.info("Development access bootstrap preflight passed: employees={}, banks={}, roles={}, bankAssignments={}",
+                    missingEmployees.size(), newBanks, newRoles, assignmentCount);
+            return;
+        }
+
+        bankEntities = persistBanks(bankEntities);
+        Map<String, List<Long>> employeeBankIds = resolveBankIds(employeeBankCodes, bankEntities);
         Map<String, Role> roleEntities = prepareRoles(missingEmployees, permissionCodes);
 
         Instant now = Instant.now();
@@ -175,18 +206,20 @@ public class DevelopmentEmployeeSeeder implements ApplicationRunner {
         return details;
     }
 
-    private Map<String, List<String>> parseRolePermissions(List<EmployeeRole> employees) {
+    private Map<String, List<String>> parseRolePermissions() {
         Set<String> requiredRoles = new HashSet<>();
-        for (EmployeeRole employee : employees) {
+        for (EmployeeRole employee : EMPLOYEES) {
             if (!SUPER_ADMIN.equals(employee.roleName())) {
                 requiredRoles.add(employee.roleName());
             }
         }
-        if (requiredRoles.isEmpty()
-                || requiredRoles.stream().allMatch(SUPER_ADMIN::equals)) {
-            return Map.of();
-        }
         JsonNode root = readObject(rolePermissionsJson, "DEVELOPMENT_ROLE_PERMISSIONS_JSON");
+        Set<String> suppliedRoles = new HashSet<>();
+        root.fieldNames().forEachRemaining(suppliedRoles::add);
+        if (!suppliedRoles.equals(requiredRoles)) {
+            throw new IllegalStateException(
+                    "Role permission configuration must contain exactly the ten non-Super-Admin roles");
+        }
         Map<String, List<String>> mappings = new HashMap<>();
         for (String roleName : requiredRoles) {
             if (SUPER_ADMIN.equals(roleName)) {
@@ -215,6 +248,82 @@ public class DevelopmentEmployeeSeeder implements ApplicationRunner {
             mappings.put(roleName, codes);
         }
         return mappings;
+    }
+
+    private Map<String, BankDetails> parseBankDetails() {
+        JsonNode root = readObject(banksJson, "DEVELOPMENT_BANKS_JSON");
+        Set<String> suppliedCodes = new HashSet<>();
+        root.fieldNames().forEachRemaining(suppliedCodes::add);
+        if (!suppliedCodes.equals(DEVELOPMENT_BANK_CODES)) {
+            throw new IllegalStateException(
+                    "Development bank configuration must contain exactly DEMO001 and DEMO002");
+        }
+
+        Map<String, BankDetails> details = new HashMap<>();
+        for (String code : DEVELOPMENT_BANK_CODES) {
+            JsonNode item = root.get(code);
+            if (item == null || !item.isObject()) {
+                throw new IllegalStateException("Development bank details are required for " + code);
+            }
+            String name = requiredText(item, "bankName", code);
+            String country = requiredText(item, "country", code);
+            String status = requiredText(item, "status", code);
+            if (name.length() > 255 || country.length() > 100 || !"ACTIVE".equals(status)) {
+                throw new IllegalStateException("Development bank details are invalid for " + code);
+            }
+            details.put(code, new BankDetails(name, country, status));
+        }
+        return details;
+    }
+
+    private String requiredText(JsonNode item, String property, String bankCode) {
+        JsonNode value = item.get(property);
+        if (value == null || !value.isTextual() || value.asText().isBlank()) {
+            throw new IllegalStateException("A valid " + property + " is required for " + bankCode);
+        }
+        return value.asText().trim();
+    }
+
+    private Map<String, Bank> validateBanks(Map<String, BankDetails> details) {
+        Map<String, Bank> result = new HashMap<>();
+        for (Map.Entry<String, BankDetails> entry : details.entrySet()) {
+            String code = entry.getKey();
+            BankDetails requested = entry.getValue();
+            Bank existing = banks.findByCode(code).orElse(null);
+            if (existing != null) {
+                if (!requested.bankName().equals(existing.getName())
+                        || !requested.country().equals(existing.getCountry())
+                        || !requested.status().equals(existing.getStatus())) {
+                    throw new IllegalStateException(
+                            "Existing bank conflicts with the approved development fixture: " + code);
+                }
+                result.put(code, existing);
+            } else {
+                Bank proposed = new Bank();
+                proposed.setCode(code);
+                proposed.setName(requested.bankName());
+                proposed.setCountry(requested.country());
+                proposed.setStatus(requested.status());
+                result.put(code, proposed);
+            }
+        }
+        return result;
+    }
+
+    private Map<String, Bank> persistBanks(Map<String, Bank> validatedBanks) {
+        Map<String, Bank> persisted = new HashMap<>();
+        validatedBanks.forEach((code, bank) -> persisted.put(
+                code, bank.getId() == null ? banks.save(bank) : bank));
+        return persisted;
+    }
+
+    private Map<String, List<Long>> resolveBankIds(
+            Map<String, List<String>> employeeBankCodes, Map<String, Bank> bankEntities) {
+        Map<String, List<Long>> result = new HashMap<>();
+        employeeBankCodes.forEach((employeeId, codes) -> result.put(employeeId, codes.stream()
+                .map(code -> bankEntities.get(code).getId())
+                .toList()));
+        return result;
     }
 
     private Map<String, Role> prepareRoles(
@@ -291,30 +400,54 @@ public class DevelopmentEmployeeSeeder implements ApplicationRunner {
         }
     }
 
-    private Map<String, List<Long>> validateUsers(
-            List<EmployeeRole> employees, Map<String, EmployeeDetails> employeeDetails) {
+    private Map<String, List<String>> validateUsers(
+            List<EmployeeRole> employees,
+            Map<String, EmployeeDetails> employeeDetails,
+            Map<String, Bank> bankEntities) {
         Set<String> emails = new HashSet<>();
-        Map<String, List<Long>> employeeBankIds = new HashMap<>();
+        Map<String, List<String>> employeeBankCodes = new HashMap<>();
         for (EmployeeRole employee : employees) {
             EmployeeDetails details = employeeDetails.get(employee.employeeId());
-            if (users.existsByEmail(details.email()) || !emails.add(details.email())) {
+            if (users.existsByEmailIgnoreCase(details.email()) || !emails.add(details.email().toLowerCase())) {
                 throw new IllegalStateException("Employee email is already assigned: " + employee.employeeId());
             }
-            List<Long> bankIds = new ArrayList<>();
+            List<String> bankCodes = new ArrayList<>();
             for (String bankCode : details.bankCodes()) {
-                Bank bank = banks.findByCode(bankCode)
-                        .orElseThrow(() -> new IllegalStateException("Configured bank does not exist: " + bankCode));
+                Bank bank = bankEntities.get(bankCode);
+                if (bank == null) {
+                    throw new IllegalStateException("Configured bank does not exist: " + bankCode);
+                }
                 if (!"ACTIVE".equals(bank.getStatus())) {
                     throw new IllegalStateException("Configured bank is inactive: " + bankCode);
                 }
-                if (bank.getId() == null) {
-                    throw new IllegalStateException("Configured bank has no persisted ID: " + bankCode);
-                }
-                bankIds.add(bank.getId());
+                bankCodes.add(bankCode);
             }
-            employeeBankIds.put(employee.employeeId(), List.copyOf(bankIds));
+            employeeBankCodes.put(employee.employeeId(), List.copyOf(bankCodes));
         }
-        return employeeBankIds;
+        return employeeBankCodes;
+    }
+
+    private void validateRoles(
+            List<EmployeeRole> employees, Map<String, List<String>> permissionCodes) {
+        Set<String> checked = new HashSet<>();
+        for (EmployeeRole employee : employees) {
+            if (!checked.add(employee.roleName())) {
+                continue;
+            }
+            Role existing = roles.findByName(employee.roleName()).orElse(null);
+            if (existing != null) {
+                validateExistingRole(existing, permissionCodes.get(employee.roleName()));
+                if (!"ACTIVE".equals(existing.getStatus())) {
+                    throw new IllegalStateException("Employee role is inactive: " + employee.roleName());
+                }
+            } else if (SUPER_ADMIN.equals(employee.roleName())) {
+                if (permissions.findAll().stream().noneMatch(p -> "ACTIVE".equals(p.getStatus()))) {
+                    throw new IllegalStateException("No active permissions are available for Super Admin");
+                }
+            } else if (permissionCodes.get(employee.roleName()).isEmpty()) {
+                throw new IllegalStateException("No permissions are available for role " + employee.roleName());
+            }
+        }
     }
 
     private JsonNode readObject(String json, String variableName) {
@@ -333,13 +466,9 @@ public class DevelopmentEmployeeSeeder implements ApplicationRunner {
     }
 
     private void validatePassword(String password, PasswordPolicy policy) {
-        if (password == null || password.length() < policy.getMinimumLength()
-                || password.length() > policy.getMaximumLength()
-                || (policy.isRequireUppercase() && password.chars().noneMatch(Character::isUpperCase))
-                || (policy.isRequireLowercase() && password.chars().noneMatch(Character::isLowerCase))
-                || (policy.isRequireDigit() && password.chars().noneMatch(Character::isDigit))
-                || (policy.isRequireSpecial()
-                        && password.chars().noneMatch(character -> !Character.isLetterOrDigit(character)))) {
+        try {
+            PasswordValidator.validate(password, policy);
+        } catch (RuntimeException exception) {
             throw new IllegalStateException("DEFAULT_EMPLOYEE_PASSWORD does not meet the configured password policy");
         }
     }
@@ -352,5 +481,8 @@ public class DevelopmentEmployeeSeeder implements ApplicationRunner {
     }
 
     private record EmployeeDetails(String email, List<String> bankCodes) {
+    }
+
+    private record BankDetails(String bankName, String country, String status) {
     }
 }

@@ -4,12 +4,14 @@ import com.baseltrack.dto.request.LoginRequest;
 import com.baseltrack.dto.request.ForgotPasswordRequest;
 import com.baseltrack.entity.*;
 import com.baseltrack.exception.InvalidCredentialsException;
+import com.baseltrack.exception.InvalidRefreshTokenException;
 import com.baseltrack.exception.ServiceUnavailableException;
 import com.baseltrack.repository.*;
 import com.baseltrack.security.AuthorizationContext;
 import com.baseltrack.security.JwtTokenService;
 import com.baseltrack.service.*;
 import com.baseltrack.util.TokenHasher;
+import com.baseltrack.dto.request.RefreshTokenRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -84,6 +86,31 @@ class AuthServiceImplTest {
 
         verify(attempts).failed(user);
         verifyNoInteractions(sessions);
+    }
+
+    @Test
+    void reusedRefreshTokenRevokesItsSessionAndTokenFamily() {
+        var sessionId = java.util.UUID.randomUUID();
+        UserSession session = new UserSession();
+        session.setSessionId(sessionId);
+        RefreshToken reused = new RefreshToken();
+        reused.setSessionId(sessionId);
+        reused.setRevokedAt(Instant.now());
+        RefreshToken replacement = new RefreshToken();
+        replacement.setSessionId(sessionId);
+        when(refreshTokens.findByTokenHash(TokenHasher.sha256("reused-token")))
+                .thenReturn(Optional.of(reused));
+        when(refreshTokens.findBySessionId(sessionId)).thenReturn(List.of(reused, replacement));
+        when(sessions.findBySessionId(sessionId)).thenReturn(Optional.of(session));
+
+        assertThrows(InvalidRefreshTokenException.class,
+                () -> service.refresh(new RefreshTokenRequest("reused-token"), "trace-reuse"));
+
+        assertEquals("REVOKED", session.getStatus());
+        assertNotNull(session.getRevokedAt());
+        assertNotNull(replacement.getRevokedAt());
+        verify(sessions).save(session);
+        verify(refreshTokens, times(2)).save(any());
     }
 
     @Test

@@ -6,11 +6,14 @@ import com.baseltrack.util.HeaderConstants;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.cloud.gateway.route.Route;
+import org.springframework.cloud.gateway.route.RouteLocator;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.WebFilterChain;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -41,7 +44,8 @@ class JwtAuthenticationFilterSessionTest {
                 new JwtService(SECRET, "baseltrack", "baseltrack-api"),
                 new TargetedInternalRequestSigner(SECRET, SECRET, SECRET, SECRET, SECRET, SECRET, SECRET),
                 verification,
-                new ObjectMapper());
+                new ObjectMapper(),
+                matchingRoutes());
         MockServerWebExchange exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.get("/api/users")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token(sessionId))
@@ -74,5 +78,17 @@ class JwtAuthenticationFilterSessionTest {
                 .claim("bankIds", List.of("1"))
                 .signWith(Keys.hmacShaKeyFor(Base64.getDecoder().decode(SECRET)), Jwts.SIG.HS256)
                 .compact();
+    }
+
+    private static RouteLocator matchingRoutes() {
+        Route route = Route.async()
+                .id("identity-service")
+                .uri("http://localhost")
+                .asyncPredicate(exchange -> Mono.just(
+                        exchange.getRequest().getURI().getRawPath().startsWith("/api/users")))
+                .build();
+        RouteLocator routeLocator = mock(RouteLocator.class);
+        when(routeLocator.getRoutes()).thenReturn(Flux.just(route));
+        return routeLocator;
     }
 }

@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS reporting_schema.regulatory_reports (
     generation_status VARCHAR(30) NOT NULL DEFAULT 'PENDING', approval_status VARCHAR(30) NOT NULL DEFAULT 'PENDING',
     submission_status VARCHAR(30) NOT NULL DEFAULT 'NOT_SUBMITTED', report_version INTEGER NOT NULL DEFAULT 1,
     file_reference VARCHAR(500), archived BOOLEAN NOT NULL DEFAULT FALSE,
+    created_by_user_id BIGINT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS reporting_schema.supporting_documents (
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS reporting_schema.supporting_documents (
 );
 CREATE TABLE IF NOT EXISTS reporting_schema.workflow_instances (
     id BIGSERIAL PRIMARY KEY, report_id BIGINT NOT NULL REFERENCES reporting_schema.regulatory_reports(id),
+    report_version INTEGER NOT NULL DEFAULT 1, created_by_user_id BIGINT,
     status VARCHAR(30) NOT NULL DEFAULT 'PENDING', created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     completed_at TIMESTAMPTZ
 );
@@ -45,9 +47,34 @@ CREATE TABLE IF NOT EXISTS reporting_schema.workflow_assignments (
     assigned_user_id BIGINT, assigned_role VARCHAR(100), status VARCHAR(30) NOT NULL DEFAULT 'PENDING',
     assigned_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS reporting_schema.workflow_assignment_history (
+    id BIGSERIAL PRIMARY KEY,
+    workflow_assignment_id BIGINT NOT NULL REFERENCES reporting_schema.workflow_assignments(id),
+    actor_user_id BIGINT NOT NULL, assigned_user_id BIGINT, assigned_role VARCHAR(100) NOT NULL,
+    action VARCHAR(30) NOT NULL, report_version INTEGER NOT NULL, trace_id VARCHAR(100),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS reporting_schema.workflow_approval_history (
     id BIGSERIAL PRIMARY KEY, workflow_stage_id BIGINT NOT NULL REFERENCES reporting_schema.workflow_stages(id),
-    actor_user_id BIGINT NOT NULL, action VARCHAR(30) NOT NULL, remarks VARCHAR(1000),
+    actor_user_id BIGINT, actor_type VARCHAR(16) NOT NULL DEFAULT 'USER',
+    action VARCHAR(30) NOT NULL, outcome VARCHAR(30) NOT NULL, report_version INTEGER NOT NULL,
+    trace_id VARCHAR(100), remarks VARCHAR(1000),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS reporting_schema.workflow_queries (
+    id BIGSERIAL PRIMARY KEY,
+    workflow_id BIGINT NOT NULL REFERENCES reporting_schema.workflow_instances(id),
+    report_version INTEGER NOT NULL, query_text TEXT NOT NULL, status VARCHAR(30) NOT NULL DEFAULT 'OPEN',
+    raised_by_user_id BIGINT NOT NULL, assigned_user_id BIGINT, assigned_role VARCHAR(100),
+    response_text TEXT, response_by_user_id BIGINT, resolved_by_user_id BIGINT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS reporting_schema.workflow_query_history (
+    id BIGSERIAL PRIMARY KEY,
+    query_id BIGINT NOT NULL REFERENCES reporting_schema.workflow_queries(id),
+    actor_user_id BIGINT NOT NULL, report_version INTEGER NOT NULL,
+    action VARCHAR(30) NOT NULL, outcome VARCHAR(30) NOT NULL, remarks TEXT NOT NULL, trace_id VARCHAR(100),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS reporting_schema.report_records (

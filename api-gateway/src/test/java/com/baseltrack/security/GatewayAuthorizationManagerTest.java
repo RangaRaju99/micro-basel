@@ -94,11 +94,44 @@ class GatewayAuthorizationManagerTest {
         assertPermissionRequired("POST", "/api/reports/3/export", "REPORT_EXPORT", "REPORT_UPDATE");
         assertPermissionRequired("POST", "/api/reports/3/archive", "REPORT_ARCHIVE", "REPORT_UPDATE");
         assertPermissionRequired("POST", "/api/workflows/3/assign", "WORKFLOW_ASSIGN", "WORKFLOW_UPDATE");
-        assertPermissionRequired("POST", "/api/workflows/3/approve", "WORKFLOW_APPROVE", "WORKFLOW_UPDATE");
+        assertPermissionRequired("POST", "/api/workflows/3/assign", "WORKFLOW_ASSIGN", "WORKFLOW_UPDATE");
         assertPermissionRequired("POST", "/api/report-requests/3/cancel", "REPORT_REQUEST_CANCEL",
                 "REPORT_REQUEST_CREATE");
         assertPermissionRequired("POST", "/api/reports/3/supporting-documents", "DOCUMENT_CREATE",
                 "REPORT_UPDATE");
+    }
+
+    @Test
+    void workflowStageActionsRequireStagePermissionsEvenForAdmins() {
+        assertPermissionAccepted("POST", "/api/workflows/3/approve", "REPORT_RISK_REVIEW");
+        assertPermissionAccepted("POST", "/api/workflows/3/approve", "REPORT_FINANCE_REVIEW");
+        assertPermissionAccepted("POST", "/api/workflows/3/approve", "REPORT_COMPLIANCE_APPROVE");
+        assertPermissionAccepted("POST", "/api/workflows/3/approve", "REPORT_MANAGEMENT_APPROVE");
+        assertPermissionAccepted("POST", "/api/workflows/3/approve", "REPORT_REGULATORY_REVIEW");
+        assertPermissionAccepted("POST", "/api/workflows/3/queries", "REPORT_REGULATORY_REVIEW");
+        assertPermissionAccepted("POST", "/api/workflows/3/queries/9/resolve", "QUERY_UPDATE");
+        assertPermissionAccepted("POST", "/api/workflows/3/queries/9/responses", "DQ_UPDATE");
+        assertPermissionDenied("POST", "/api/workflows/3/approve", "WORKFLOW_APPROVE");
+        assertPermissionDenied("POST", "/api/workflows/3/approve", "ROLE_ADMIN");
+        assertPermissionDenied("POST", "/api/workflows/3/queries/9/resolve", "ROLE_ADMIN");
+    }
+
+    private void assertPermissionAccepted(String method, String path, String permission) {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.method(HttpMethod.valueOf(method), path));
+        var authentication = new UsernamePasswordAuthenticationToken(
+                "alice", null, List.of(new SimpleGrantedAuthority(permission)));
+        assertTrue(manager.authorize(Mono.just(authentication), new AuthorizationContext(exchange))
+                .block().isGranted(), method + " " + path + " should allow " + permission);
+    }
+
+    private void assertPermissionDenied(String method, String path, String authority) {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.method(HttpMethod.valueOf(method), path));
+        var authentication = new UsernamePasswordAuthenticationToken(
+                "alice", null, List.of(new SimpleGrantedAuthority(authority)));
+        assertFalse(manager.authorize(Mono.just(authentication), new AuthorizationContext(exchange))
+                .block().isGranted(), method + " " + path + " must deny " + authority);
     }
 
     private void assertPermissionRequired(

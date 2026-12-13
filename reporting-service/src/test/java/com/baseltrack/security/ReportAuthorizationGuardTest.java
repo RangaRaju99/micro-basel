@@ -42,7 +42,12 @@ class ReportAuthorizationGuardTest {
     void separatesWorkflowAndRequestActionsAndDeniesUnknownPaths() {
         assertTrue(guard.isAllowed("POST", "/api/workflows/3/assign", authentication("WORKFLOW_ASSIGN")));
         assertFalse(guard.isAllowed("POST", "/api/workflows/3/approve", authentication("WORKFLOW_ASSIGN")));
-        assertTrue(guard.isAllowed("POST", "/api/workflows/3/approve", authentication("WORKFLOW_APPROVE")));
+        assertTrue(guard.isAllowed("POST", "/api/workflows/3/approve", authentication("REPORT_RISK_REVIEW")));
+        assertFalse(guard.isAllowed("POST", "/api/workflows/3/approve", authentication("WORKFLOW_APPROVE")));
+        assertFalse(guard.isAllowed("POST", "/api/workflows/3/approve", authentication("ROLE_ADMIN")));
+        assertTrue(guard.isAllowed("POST", "/api/workflows/3/queries", authentication("REPORT_REGULATORY_REVIEW")));
+        assertTrue(guard.isAllowed("POST", "/api/workflows/3/queries/9/resolve", authentication("QUERY_UPDATE")));
+        assertFalse(guard.isAllowed("POST", "/api/workflows/3/queries/9/resolve", authentication("ROLE_ADMIN")));
         assertTrue(guard.isAllowed("POST", "/api/report-requests/3/cancel", authentication("REPORT_REQUEST_CANCEL")));
         assertFalse(guard.isAllowed("POST", "/api/reports/unmapped/action", authentication("ROLE_ADMIN")));
     }
@@ -64,8 +69,8 @@ class ReportAuthorizationGuardTest {
                 path + " must not accept the legacy broad permission");
     }
 
-    private UsernamePasswordAuthenticationToken authentication(String authority) {
+    private UsernamePasswordAuthenticationToken authentication(String... authorities) {
         return new UsernamePasswordAuthenticationToken(
-                "alice", null, List.of(new SimpleGrantedAuthority(authority)));
+                "alice", null, Arrays.stream(authorities).map(SimpleGrantedAuthority::new).toList());
     }
 }

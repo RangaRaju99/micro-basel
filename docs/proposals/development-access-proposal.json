@@ -1,0 +1,177 @@
+{
+  "approvalStatus": "APPROVED",
+  "proposalVersion": 1,
+  "banks": [
+    {
+      "bankCode": "DEMO001",
+      "bankName": "BaselTrack Demo Bank",
+      "country": "India",
+      "currency": "INR",
+      "status": "ACTIVE",
+      "purpose": "Main development workflow"
+    },
+    {
+      "bankCode": "DEMO002",
+      "bankName": "BaselTrack Test Bank",
+      "country": "India",
+      "currency": "INR",
+      "status": "ACTIVE",
+      "purpose": "Cross-bank authorization tests"
+    }
+  ],
+  "employees": [
+    {"employeeId":"EMP1001","role":"Super Admin","email":"emp1001@example.invalid","bankCodes":["DEMO001","DEMO002"]},
+    {"employeeId":"EMP1002","role":"Regulatory Admin","email":"emp1002@example.invalid","bankCodes":["DEMO001","DEMO002"]},
+    {"employeeId":"EMP1003","role":"Data Operations Analyst","email":"emp1003@example.invalid","bankCodes":["DEMO001"]},
+    {"employeeId":"EMP1004","role":"Data Quality Analyst","email":"emp1004@example.invalid","bankCodes":["DEMO001"]},
+    {"employeeId":"EMP1005","role":"Regulatory Reporting Analyst","email":"emp1005@example.invalid","bankCodes":["DEMO001"]},
+    {"employeeId":"EMP1006","role":"Risk Analyst","email":"emp1006@example.invalid","bankCodes":["DEMO001"]},
+    {"employeeId":"EMP1007","role":"Finance Approver","email":"emp1007@example.invalid","bankCodes":["DEMO001"]},
+    {"employeeId":"EMP1008","role":"Compliance Officer","email":"emp1008@example.invalid","bankCodes":["DEMO001"]},
+    {"employeeId":"EMP1009","role":"Senior Manager","email":"emp1009@example.invalid","bankCodes":["DEMO001"]},
+    {"employeeId":"EMP1010","role":"Auditor","email":"emp1010@example.invalid","bankCodes":["DEMO001","DEMO002"]},
+    {"employeeId":"EMP1011","role":"Regulatory Reviewer","email":"emp1011@example.invalid","bankCodes":["DEMO001"]}
+  ],
+  "rolePermissions": {
+    "Regulatory Admin": [
+      "PROFILE_READ","PROFILE_UPDATE","PASSWORD_CHANGE","SESSION_TERMINATE",
+      "CODE_MASTER_READ","CONFIGURATION_READ","LOOKUP_READ",
+      "REPORT_TEMPLATE_CREATE","REPORT_TEMPLATE_UPDATE","REPORT_TEMPLATE_READ"
+    ],
+    "Data Operations Analyst": [
+      "PROFILE_READ","PROFILE_UPDATE","PASSWORD_CHANGE","SESSION_TERMINATE",
+      "SOURCE_SYSTEM_CREATE","SOURCE_SYSTEM_UPDATE","SOURCE_SYSTEM_READ",
+      "DATA_FEED_CREATE","DATA_FEED_UPDATE","DATA_FEED_READ",
+      "INGESTION_SCHEDULE_READ","DATA_SUBMISSION_CREATE","DATA_SUBMISSION_READ",
+      "INGESTION_READ","SUBMISSION_SUBMIT","SUBMISSION_VALIDATE",
+      "SUBMISSION_RETRY","SUBMISSION_REPROCESS"
+    ],
+    "Data Quality Analyst": [
+      "PROFILE_READ","PROFILE_UPDATE","PASSWORD_CHANGE","SESSION_TERMINATE",
+      "DQ_UPDATE","DQ_READ","RECONCILIATION_EXECUTE","RECONCILIATION_READ",
+      "VARIANCE_ANALYSIS_EXECUTE","VARIANCE_ANALYSIS_READ","EXCEPTION_CREATE",
+      "EXCEPTION_READ","ROOT_CAUSE_READ","INVESTIGATION_UPDATE","INVESTIGATION_READ"
+    ],
+    "Regulatory Reporting Analyst": [
+      "PROFILE_READ","PROFILE_UPDATE","PASSWORD_CHANGE","SESSION_TERMINATE",
+      "REPORT_REQUEST_CREATE","REPORT_REQUEST_UPDATE","REPORT_REQUEST_CANCEL",
+      "REPORT_REQUEST_READ","REPORT_TEMPLATE_READ","REPORT_GENERATE","REPORT_READ",
+      "REPORT_SUBMIT","DOCUMENT_CREATE","DOCUMENT_READ","WORKFLOW_READ"
+    ],
+    "Risk Analyst": [
+      "PROFILE_READ","PROFILE_UPDATE","PASSWORD_CHANGE","SESSION_TERMINATE",
+      "CALCULATION_EXECUTE","CALCULATION_READ","DQ_READ","RECONCILIATION_READ",
+      "VARIANCE_ANALYSIS_READ","REPORT_READ","DOCUMENT_READ","WORKFLOW_READ",
+      "REPORT_RISK_REVIEW"
+    ],
+    "Finance Approver": [
+      "PROFILE_READ","PROFILE_UPDATE","PASSWORD_CHANGE","SESSION_TERMINATE",
+      "CALCULATION_READ","CALCULATION_APPROVE","REPORT_READ","DOCUMENT_READ",
+      "WORKFLOW_READ","REPORT_FINANCE_REVIEW"
+    ],
+    "Compliance Officer": [
+      "PROFILE_READ","PROFILE_UPDATE","PASSWORD_CHANGE","SESSION_TERMINATE",
+      "REPORT_READ","DOCUMENT_READ","EXCEPTION_READ","WORKFLOW_READ",
+      "REPORT_COMPLIANCE_APPROVE"
+    ],
+    "Senior Manager": [
+      "PROFILE_READ","PROFILE_UPDATE","PASSWORD_CHANGE","SESSION_TERMINATE",
+      "REPORT_READ","DOCUMENT_READ","QUERY_READ","QUERY_UPDATE","WORKFLOW_READ",
+      "WORKFLOW_ASSIGN","REPORT_MANAGEMENT_APPROVE"
+    ],
+    "Auditor": [
+      "PROFILE_READ","PROFILE_UPDATE","PASSWORD_CHANGE","SESSION_TERMINATE",
+      "AUDIT_READ","REPORT_READ","DOCUMENT_READ","QUERY_READ","CALCULATION_READ",
+      "RECONCILIATION_READ","DQ_READ","WORKFLOW_READ","VARIANCE_ANALYSIS_READ",
+      "EXCEPTION_READ","INVESTIGATION_READ","REPORT_REQUEST_READ",
+      "REPORT_TEMPLATE_READ","ROOT_CAUSE_READ"
+    ],
+    "Regulatory Reviewer": [
+      "PROFILE_READ","PROFILE_UPDATE","PASSWORD_CHANGE","SESSION_TERMINATE",
+      "REPORT_READ","DOCUMENT_READ","QUERY_READ","QUERY_UPDATE","WORKFLOW_READ",
+      "REPORT_REGULATORY_REVIEW"
+    ]
+  },
+  "superAdmin": {
+    "role": "Super Admin",
+    "grant": "all active permission codes, including report-stage permissions",
+    "mapsToGatewayRoleAdmin": false,
+    "restrictions": [
+      "Cannot bypass bank-level or resource-level authorization",
+      "Cannot bypass mandatory report workflow stages",
+      "Cannot approve a report version they created",
+      "Cannot replace a required stage role or act as a separate approver by holding multiple permissions"
+    ]
+  },
+  "implementationApproval": {
+    "status": "APPROVED_FOR_LOCAL_PROVISIONING",
+    "databaseWritesAuthorized": true,
+    "employeeSeedingAuthorized": true,
+    "authorizedAtUtc": "2026-12-13",
+    "target": "Local PostgreSQL baseltrack database only",
+    "proposalVersion": 1,
+    "authorizationBasis": "Explicit user authorization to proceed with the Phase 22 local provisioning prompt; the guarded bootstrap must verify the exact proposal SHA-256 before writing.",
+    "scope": [
+      "Apply the reviewed local Reporting workflow and Identity stage-permission migrations",
+      "Provision the two declared demo banks and eleven employee identities",
+      "Create only the declared employee roles, role permissions, user-role links, and bank-access links",
+      "Initialize only mandatory reference data already defined by supported project specifications"
+    ],
+    "approvals": [
+      "The proposed demo banks, employee IDs, synthetic emails, scopes, and role permissions are approved for local development subject to least-privilege implementation",
+      "EMP1001 may receive all active permissions but cannot bypass workflow, maker-checker, bank, resource, or validation controls"
+    ]
+  },
+  "workflow": {
+    "approvalStatus": "APPROVED_FOR_IMPLEMENTATION_ONLY",
+    "sequence": [
+      "Report Generation",
+      "Risk Review",
+      "Finance Review",
+      "Internal Regulatory Review Gate satisfied by completed Risk and Finance checks",
+      "Compliance Clearance",
+      "Final Management Approval and Submission Authorization",
+      "Authorized Internal Submission by Regulatory Reporting Analyst",
+      "Independent Post-Submission Regulatory Review",
+      "Query Resolution when required"
+    ],
+    "stageRoles": {
+      "RISK_REVIEW": "Risk Analyst",
+      "FINANCE_REVIEW": "Finance Approver",
+      "COMPLIANCE_CLEARANCE": "Compliance Officer",
+      "MANAGEMENT_APPROVAL": "Senior Manager",
+      "SUBMISSION_EXECUTION": "Regulatory Reporting Analyst",
+      "POST_SUBMISSION_REGULATORY_REVIEW": "Regulatory Reviewer"
+    },
+    "queryHandling": {
+      "coordinator": "Senior Manager",
+      "reviewer": "Regulatory Reviewer",
+      "delegates": [
+        "Data Operations Analyst",
+        "Data Quality Analyst",
+        "Regulatory Reporting Analyst",
+        "Risk Analyst",
+        "Finance Approver",
+        "Compliance Officer"
+      ],
+      "modifiedReportRestartsFrom": "RISK_REVIEW",
+      "unchangedClarificationPreservesApprovals": true
+    },
+    "externalFiling": "BLOCKED_UNTIL_APPROVED_PROVIDER_AVAILABLE"
+  },
+  "proposedPermissionCodes": [
+    "REPORT_RISK_REVIEW",
+    "REPORT_FINANCE_REVIEW",
+    "REPORT_COMPLIANCE_APPROVE",
+    "REPORT_MANAGEMENT_APPROVE",
+    "REPORT_REGULATORY_REVIEW"
+  ],
+  "notes": [
+    "This proposal version is approved for the declared local baseltrack provisioning scope only; production and other database targets are excluded.",
+    "The bootstrap requires the caller to supply the current proposal SHA-256 and rejects any proposal changed after preflight.",
+    "The current Bank entity and DDL have no currency column; INR is proposal metadata only and will not be persisted.",
+    "The five stage permissions are implemented in source and the fresh-install catalog. The authorized local migration has added these permissions and the Reporting workflow schema; post-migration counts are verified separately in the Phase 22 runtime approval packet.",
+    "The workflow must use the authenticated internal principal, version-bound audit records, bank scopes, independent approvers, and the stage role/permission checks. Super Admin and ROLE_ADMIN cannot bypass those checks.",
+    "The reporting engine, calculation handoff, and external filing provider remain unavailable; generation and external filing continue to fail closed."
+  ]
+}
