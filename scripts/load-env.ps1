@@ -6,7 +6,8 @@ param(
         "ingestion-service", "calculation-service", "reconciliation-service",
         "reporting-service", "notification-service", "compose"
     )]
-    [string]$Service
+    [string]$Service,
+    [string]$ExportFile
 )
 
 function Set-BaselTrackEnvironment {
@@ -176,6 +177,64 @@ function Set-BaselTrackEnvironment {
 
     if ($null -ne $masterBytes) {
         [Array]::Clear($masterBytes, 0, $masterBytes.Length)
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ExportFile)) {
+        if (-not [System.IO.Path]::IsPathRooted($ExportFile)) {
+            $ExportFile = Join-Path $root $ExportFile
+        }
+        $exportPath = [System.IO.Path]::GetFullPath($ExportFile)
+        $exportDirectory = [System.IO.Path]::GetDirectoryName($exportPath)
+        New-Item -ItemType Directory -Path $exportDirectory -Force | Out-Null
+
+        $exportNames = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+        foreach ($name in $values.Keys) {
+            if ($null -ne [Environment]::GetEnvironmentVariable($name, "Process")) {
+                [void]$exportNames.Add($name)
+            }
+        }
+        foreach ($name in $keyAssignments[$TargetService]) {
+            [void]$exportNames.Add($name)
+        }
+
+        $lines = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($name in ($exportNames | Sort-Object)) {
+            $value = [Environment]::GetEnvironmentVariable($name, "Process")
+            if ($null -eq $value) {
+                continue
+            }
+            if ($value.Contains("`r") -or $value.Contains("`n")) {
+                throw "Multiline values cannot be exported to a container environment file"
+            }
+            $escapedValue = $value.Replace("'", "\'")
+            $lines.Add("$name='$escapedValue'")
+        }
+        try {
+            [System.IO.File]::WriteAllLines($exportPath, $lines, (New-Object System.Text.UTF8Encoding($false)))
+
+            $currentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+            foreach ($securedPath in @($exportDirectory, $exportPath)) {
+                $permissions = if ($securedPath -eq $exportDirectory) { "(OI)(CI)F" } else { "F" }
+                $aclArguments = @(
+                    $securedPath,
+                    "/inheritance:r",
+                    "/grant:r",
+                    "${currentUser}:$permissions",
+                    "/grant:r",
+                    "*S-1-5-18:$permissions"
+                )
+                & icacls.exe @aclArguments | Out-Null
+                if ($LASTEXITCODE -ne 0) {
+                    throw "Unable to secure scoped runtime environment permissions"
+                }
+            }
+        }
+        catch {
+            if (Test-Path -LiteralPath $exportPath -PathType Leaf) {
+                Remove-Item -LiteralPath $exportPath -Force -ErrorAction Stop
+            }
+            throw
+        }
+        Write-Host "Exported scoped runtime environment for $TargetService."
     }
     Write-Host "Loaded local environment for $TargetService; the master secret was not exported."
 }

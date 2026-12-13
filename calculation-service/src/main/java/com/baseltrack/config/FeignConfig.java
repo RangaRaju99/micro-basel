@@ -8,6 +8,7 @@ import com.baseltrack.security.GatewayPrincipal;
 import com.baseltrack.security.InternalRequestSigner;
 import com.baseltrack.util.HeaderConstants;
 import feign.RequestInterceptor;
+import feign.Capability;
 import feign.codec.ErrorDecoder;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
@@ -83,6 +84,11 @@ public class FeignConfig {
     @Bean
     ErrorDecoder calculationFeignErrorDecoder() {
         return new FeignErrorDecoder();
+    }
+
+    @Bean
+    Capability safeFeignLoggingCapability() {
+        return new SafeFeignLoggingCapability(serviceName);
     }
 
     private static GatewayPrincipal principal() {

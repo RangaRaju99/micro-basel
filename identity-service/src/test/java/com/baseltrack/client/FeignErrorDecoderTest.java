@@ -9,6 +9,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class FeignErrorDecoderTest {
     private final FeignErrorDecoder decoder = new FeignErrorDecoder();
@@ -17,7 +20,18 @@ class FeignErrorDecoderTest {
     void mapsUnavailableDownstreamResponseToSafeException() {
         Exception exception = decoder.decode("configuration", response(503));
 
-        assertInstanceOf(DownstreamServiceException.class, exception);
+        DownstreamServiceException downstream = assertInstanceOf(DownstreamServiceException.class, exception);
+        assertTrue(downstream.retryable());
+        assertEquals(503, downstream.httpStatus());
+    }
+
+    @Test
+    void doesNotRetryAuthorizationFailures() {
+        DownstreamServiceException downstream = assertInstanceOf(
+                DownstreamServiceException.class, decoder.decode("configuration", response(403)));
+
+        assertFalse(downstream.retryable());
+        assertEquals(403, downstream.httpStatus());
     }
 
     private static Response response(int status) {

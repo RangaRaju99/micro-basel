@@ -5,6 +5,8 @@ import com.baseltrack.security.GatewayPrincipal;
 import com.baseltrack.security.InternalRequestSigner;
 import com.baseltrack.util.HeaderConstants;
 import feign.RequestInterceptor;
+import feign.Capability;
+import feign.codec.ErrorDecoder;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -41,6 +43,7 @@ public class FeignConfig {
             if (correlationId == null || correlationId.isBlank()) {
                 correlationId = UUID.randomUUID().toString();
             }
+
             GatewayPrincipal principal = principal();
             String userId = principal == null ? "service:" + serviceName : principal.userId();
             String username = principal == null ? serviceName : principal.username();
@@ -68,6 +71,16 @@ public class FeignConfig {
             template.header(HeaderConstants.INTERNAL_NONCE, nonce);
             template.header(HeaderConstants.INTERNAL_SIGNATURE, signature);
         };
+    }
+
+    @Bean
+    Capability safeFeignLoggingCapability() {
+        return new SafeFeignLoggingCapability(serviceName);
+    }
+
+    @Bean
+    ErrorDecoder identityFeignErrorDecoder() {
+        return new FeignErrorDecoder();
     }
 
     private String sign(String... values) {

@@ -2,25 +2,18 @@ pipeline {
     agent { label 'dev_environment' }
 
     parameters {
-        booleanParam(name: 'ENABLE_CONTAINER_BUILD', defaultValue: false, description: 'Disabled: build Podman images')
-        booleanParam(name: 'ENABLE_IMAGE_PUSH', defaultValue: false, description: 'Disabled: push Podman images')
-        booleanParam(name: 'ENABLE_DEV_DEPLOY', defaultValue: false, description: 'Disabled: deploy to development')
-        string(name: 'IMAGE_TAG', defaultValue: 'dev', description: 'Approved image tag')
-        string(name: 'REGISTRY_URL', defaultValue: '', description: 'Approved container registry URL')
+        choice(name: 'DEPLOY_ENV', choices: ['dev', 'stage'], description: 'Target environment when deployment is explicitly enabled')
+        booleanParam(name: 'ENABLE_CONTAINER_BUILD', defaultValue: false, description: 'Build Podman images after verification')
+        booleanParam(name: 'ENABLE_IMAGE_PUSH', defaultValue: false, description: 'Push verified Podman images')
+        booleanParam(name: 'ENABLE_DEPLOY', defaultValue: false, description: 'Deploy to the selected environment')
+        string(name: 'IMAGE_TAG', defaultValue: '', description: 'Optional tag override; defaults to <environment>-<build number>')
+        string(name: 'REGISTRY_URL', defaultValue: '', description: 'Optional registry override; otherwise uses the selected environment settings')
     }
 
     stages {
         stage('Checkout') {
             steps {
                 checkout scm
-            }
-        }
-
-        stage('Load environment credentials') {
-            steps {
-                withCredentials([file(credentialsId: 'environment_variable', variable: 'ENV_FILE')]) {
-                    bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts/load-env.ps1 -EnvFile "%ENV_FILE%"'
-                }
             }
         }
 
@@ -36,25 +29,16 @@ pipeline {
             }
         }
 
-        stage('Package applications') {
+        stage('Archive executable applications') {
             steps {
-                bat 'mvn -B -DskipTests package'
-                archiveArtifacts allowEmptyArchive: true, artifacts: '**/target/*.jar'
+                archiveArtifacts allowEmptyArchive: false, artifacts: 'eureka-server/target/eureka-server-1.0.0.jar,api-gateway/target/api-gateway-1.0.0.jar,identity-service/target/identity-service-1.0.0.jar,configuration-service/target/configuration-service-1.0.0.jar,ingestion-service/target/ingestion-service-1.0.0.jar,calculation-service/target/calculation-service-1.0.0.jar,reconciliation-service/target/reconciliation-service-1.0.0.jar,reporting-service/target/reporting-service-1.0.0.jar,notification-service/target/notification-service-1.0.0.jar'
             }
         }
 
         stage('Podman image build') {
             when { expression { params.ENABLE_CONTAINER_BUILD == true } }
             steps {
-                bat 'podman build -f eureka-server\\Dockerfile -t baseltrack/eureka-server:%IMAGE_TAG% .'
-                bat 'podman build -f api-gateway\\Dockerfile -t baseltrack/api-gateway:%IMAGE_TAG% .'
-                bat 'podman build -f identity-service\\Dockerfile -t baseltrack/identity-service:%IMAGE_TAG% .'
-                bat 'podman build -f configuration-service\\Dockerfile -t baseltrack/configuration-service:%IMAGE_TAG% .'
-                bat 'podman build -f ingestion-service\\Dockerfile -t baseltrack/ingestion-service:%IMAGE_TAG% .'
-                bat 'podman build -f calculation-service\\Dockerfile -t baseltrack/calculation-service:%IMAGE_TAG% .'
-                bat 'podman build -f reconciliation-service\\Dockerfile -t baseltrack/reconciliation-service:%IMAGE_TAG% .'
-                bat 'podman build -f reporting-service\\Dockerfile -t baseltrack/reporting-service:%IMAGE_TAG% .'
-                bat 'podman build -f notification-service\\Dockerfile -t baseltrack/notification-service:%IMAGE_TAG% .'
+                bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\podman-images.ps1 -Operation build'
             }
         }
 
@@ -62,24 +46,40 @@ pipeline {
             when { expression { params.ENABLE_IMAGE_PUSH == true && params.ENABLE_CONTAINER_BUILD == true } }
             steps {
                 withCredentials([usernamePassword(credentialsId: 'container_registry', usernameVariable: 'REGISTRY_USER', passwordVariable: 'REGISTRY_PASSWORD')]) {
-                    bat 'echo %REGISTRY_PASSWORD%| podman login --username %REGISTRY_USER% --password-stdin %REGISTRY_URL%'
-                    bat 'podman push baseltrack/eureka-server:%IMAGE_TAG% %REGISTRY_URL%/baseltrack/eureka-server:%IMAGE_TAG%'
-                    bat 'podman push baseltrack/api-gateway:%IMAGE_TAG% %REGISTRY_URL%/baseltrack/api-gateway:%IMAGE_TAG%'
-                    bat 'podman push baseltrack/identity-service:%IMAGE_TAG% %REGISTRY_URL%/baseltrack/identity-service:%IMAGE_TAG%'
-                    bat 'podman push baseltrack/configuration-service:%IMAGE_TAG% %REGISTRY_URL%/baseltrack/configuration-service:%IMAGE_TAG%'
-                    bat 'podman push baseltrack/ingestion-service:%IMAGE_TAG% %REGISTRY_URL%/baseltrack/ingestion-service:%IMAGE_TAG%'
-                    bat 'podman push baseltrack/calculation-service:%IMAGE_TAG% %REGISTRY_URL%/baseltrack/calculation-service:%IMAGE_TAG%'
-                    bat 'podman push baseltrack/reconciliation-service:%IMAGE_TAG% %REGISTRY_URL%/baseltrack/reconciliation-service:%IMAGE_TAG%'
-                    bat 'podman push baseltrack/reporting-service:%IMAGE_TAG% %REGISTRY_URL%/baseltrack/reporting-service:%IMAGE_TAG%'
-                    bat 'podman push baseltrack/notification-service:%IMAGE_TAG% %REGISTRY_URL%/baseltrack/notification-service:%IMAGE_TAG%'
+                    bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\podman-images.ps1 -Operation push'
                 }
             }
         }
 
-        stage('Development deployment') {
-            when { expression { params.ENABLE_DEV_DEPLOY == true && params.ENABLE_CONTAINER_BUILD == true } }
+        stage('DEV deployment') {
+            when {
+                allOf {
+                    expression { params.ENABLE_DEPLOY == true && params.ENABLE_CONTAINER_BUILD == true && params.ENABLE_IMAGE_PUSH == true }
+                    expression { params.DEPLOY_ENV == 'dev' }
+                }
+            }
             steps {
-                echo 'Deployment requires approved environment, database access and podman-compose configuration.'
+                script {
+                    withCredentials([file(credentialsId: 'environment_variable_dev', variable: 'ENV_FILE')]) {
+                        bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\deploy-podman.ps1 -Environment dev -Action up'
+                    }
+                }
+            }
+        }
+
+        stage('STAGE deployment') {
+            when {
+                allOf {
+                    expression { params.ENABLE_DEPLOY == true && params.ENABLE_CONTAINER_BUILD == true && params.ENABLE_IMAGE_PUSH == true }
+                    expression { params.DEPLOY_ENV == 'stage' }
+                }
+            }
+            steps {
+                script {
+                    withCredentials([file(credentialsId: 'environment_variable_stage', variable: 'ENV_FILE')]) {
+                        bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\deploy-podman.ps1 -Environment stage -Action up'
+                    }
+                }
             }
         }
     }
@@ -88,13 +88,13 @@ pipeline {
         always {
             junit allowEmptyResults: true, testResults: '**/target/surefire-reports/*.xml'
             junit allowEmptyResults: true, testResults: '**/target/failsafe-reports/*.xml'
-            archiveArtifacts allowEmptyArchive: true, artifacts: '**/target/site/jacoco/**, **/target/*.jar'
+            archiveArtifacts allowEmptyArchive: true, artifacts: '**/target/site/jacoco/**, eureka-server/target/eureka-server-1.0.0.jar,api-gateway/target/api-gateway-1.0.0.jar,identity-service/target/identity-service-1.0.0.jar,configuration-service/target/configuration-service-1.0.0.jar,ingestion-service/target/ingestion-service-1.0.0.jar,calculation-service/target/calculation-service-1.0.0.jar,reconciliation-service/target/reconciliation-service-1.0.0.jar,reporting-service/target/reporting-service-1.0.0.jar,notification-service/target/notification-service-1.0.0.jar'
         }
         failure {
             echo 'Build, tests or coverage gate failed. Deployment stages were not considered successful.'
         }
         success {
-            echo 'CI verification completed. Container and deployment stages require explicit approved parameters.'
+            echo 'CI verification completed. Container, push and deployment stages require explicit approved parameters.'
         }
     }
 }

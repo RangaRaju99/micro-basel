@@ -10,10 +10,14 @@ import feign.RetryableException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.retry.Retry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
 @Component
 public class ReconciliationRiskInputProvider {
+    private static final Logger log = LoggerFactory.getLogger(ReconciliationRiskInputProvider.class);
     private static final String DEPENDENCY_NAME = "Reconciliation validated risk inputs";
     private final ReconciliationRiskInputClient reconciliation;
     private final CircuitBreaker circuitBreaker;
@@ -56,10 +60,17 @@ public class ReconciliationRiskInputProvider {
                 throw new BankAccessDeniedException(
                         "The authenticated user lacks permission to read validated risk inputs");
             }
+            logUnavailable(exception.getClass().getSimpleName());
             return unavailable();
         } catch (RetryableException | CallNotPermittedException exception) {
+            logUnavailable(exception.getClass().getSimpleName());
             return unavailable();
         }
+    }
+
+    private static void logUnavailable(String reason) {
+        log.warn("DEPENDENCY_RESULT caller=calculation-service target=reconciliation-service operation=validated-risk-inputs outcome=UNAVAILABLE reason={} traceId={}",
+                reason, MDC.get("traceId"));
     }
 
     public static DependencyStatusResponse unavailable() {

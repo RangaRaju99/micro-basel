@@ -1,7 +1,12 @@
 package com.baseltrack.client;
 
 import com.baseltrack.response.ApiResponse;
-import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.retry.Retry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -16,10 +21,18 @@ public class CalculationSnapshotProvider {
             String contentHash) {
     }
 
+    private static final Logger log = LoggerFactory.getLogger(CalculationSnapshotProvider.class);
     private final CalculationSnapshotClient client;
+    private final CircuitBreaker circuitBreaker;
+    private final Retry retry;
 
-    public CalculationSnapshotProvider(CalculationSnapshotClient client) {
+    public CalculationSnapshotProvider(
+            CalculationSnapshotClient client,
+            @Qualifier("reportingCalculationSnapshotCircuitBreaker") CircuitBreaker circuitBreaker,
+            @Qualifier("reportingCalculationSnapshotRetry") Retry retry) {
         this.client = client;
+        this.circuitBreaker = circuitBreaker;
+        this.retry = retry;
     }
 
     public SnapshotEligibility get(Long snapshotId) {
@@ -28,7 +41,8 @@ public class CalculationSnapshotProvider {
         }
         try {
             ApiResponse<CalculationSnapshotClient.CalculationSnapshotResponse> response =
-                    client.getSnapshot(snapshotId);
+                    circuitBreaker.executeSupplier(() -> retry.executeSupplier(
+                            () -> client.getSnapshot(snapshotId)));
             if (response == null || !response.isSuccess() || response.getData() == null) {
                 return blocked(snapshotId, "Calculation snapshot provider returned an invalid response");
             }
@@ -45,9 +59,11 @@ public class CalculationSnapshotProvider {
                     "Verified calculation snapshot metadata",
                     data.snapshotId(), data.calculationId(),
                     data.snapshotReference(), data.contentHash());
-        } catch (FeignException exception) {
-            return blocked(snapshotId, "Calculation snapshot provider is unavailable");
         } catch (RuntimeException exception) {
+            log.warn("DEPENDENCY_RESULT caller=reporting-service target=calculation-service operation=snapshot-metadata outcome=BLOCKED reason={} traceId={}",
+                    exception instanceof CallNotPermittedException
+                            ? "CIRCUIT_OPEN" : "DEPENDENCY_UNAVAILABLE",
+                    org.slf4j.MDC.get("traceId"));
             return blocked(snapshotId, "Calculation snapshot provider is unavailable");
         }
     }

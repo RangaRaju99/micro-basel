@@ -1,6 +1,9 @@
 package com.baseltrack.client;
 
 import com.baseltrack.response.ApiResponse;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -23,7 +26,7 @@ class CalculationSnapshotProviderTest {
                 new ApiResponse<>(true, "ok", "OPERATION_COMPLETED", snapshot, null, 200, null, null, null));
 
         CalculationSnapshotProvider.SnapshotEligibility result =
-                new CalculationSnapshotProvider(client).get(12L);
+                provider().get(12L);
 
         assertTrue(result.eligible());
         assertTrue(result.status().equals("AVAILABLE"));
@@ -38,7 +41,7 @@ class CalculationSnapshotProviderTest {
                 new ApiResponse<>(true, "ok", "OPERATION_COMPLETED", snapshot, null, 200, null, null, null));
 
         CalculationSnapshotProvider.SnapshotEligibility result =
-                new CalculationSnapshotProvider(client).get(12L);
+                provider().get(12L);
 
         assertFalse(result.eligible());
         assertTrue(result.status().equals("BLOCKED"));
@@ -50,7 +53,7 @@ class CalculationSnapshotProviderTest {
                 new RuntimeException("Calculation service unavailable"));
 
         CalculationSnapshotProvider.SnapshotEligibility result =
-                new CalculationSnapshotProvider(client).get(12L);
+                provider().get(12L);
 
         assertFalse(result.eligible());
         assertTrue(result.reason().contains("unavailable"));
@@ -59,9 +62,15 @@ class CalculationSnapshotProviderTest {
     @Test
     void rejectsMissingSnapshotId() {
         CalculationSnapshotProvider.SnapshotEligibility result =
-                new CalculationSnapshotProvider(client).get(null);
+                provider().get(null);
 
         assertFalse(result.eligible());
         assertTrue(result.status().equals("BLOCKED"));
+    }
+
+    private CalculationSnapshotProvider provider() {
+        return new CalculationSnapshotProvider(
+                client, CircuitBreaker.ofDefaults("test"),
+                Retry.of("test-no-retry", RetryConfig.custom().maxAttempts(1).build()));
     }
 }

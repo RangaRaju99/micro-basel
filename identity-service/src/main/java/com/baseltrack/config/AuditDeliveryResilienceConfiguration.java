@@ -2,6 +2,7 @@ package com.baseltrack.config;
 
 import feign.FeignException;
 import feign.RetryableException;
+import com.baseltrack.exception.DownstreamServiceException;
 import org.springframework.mail.MailException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
@@ -10,14 +11,19 @@ import io.github.resilience4j.retry.RetryConfig;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.function.Predicate;
 
 @Configuration
 public class AuditDeliveryResilienceConfiguration {
+    private static final Logger log = LoggerFactory.getLogger(AuditDeliveryResilienceConfiguration.class);
     private static final Predicate<Throwable> TRANSIENT_REMOTE_FAILURE =
             failure -> failure instanceof RetryableException
+                    || failure instanceof DownstreamServiceException downstream
+                    && downstream.retryable()
                     || failure instanceof FeignException feignFailure
                     && (feignFailure.status() == 408
                     || feignFailure.status() == 429
@@ -43,7 +49,11 @@ public class AuditDeliveryResilienceConfiguration {
                 .permittedNumberOfCallsInHalfOpenState(permittedCallsInHalfOpenState)
                 .recordException(failure -> failure instanceof MailException)
                 .build();
-        return CircuitBreaker.of("gmailEmail", config);
+        CircuitBreaker breaker = CircuitBreaker.of("gmailEmail", config);
+        breaker.getEventPublisher().onStateTransition(event -> log.warn(
+                "RESILIENCE_CIRCUIT_BREAKER_STATE name={} transition={}",
+                event.getCircuitBreakerName(), event.getStateTransition()));
+        return breaker;
     }
 
     @Bean
@@ -66,7 +76,11 @@ public class AuditDeliveryResilienceConfiguration {
                 .permittedNumberOfCallsInHalfOpenState(permittedCallsInHalfOpenState)
                 .recordException(TRANSIENT_REMOTE_FAILURE)
                 .build();
-        return CircuitBreaker.of("identityConfigurationAudit", config);
+        CircuitBreaker breaker = CircuitBreaker.of("identityConfigurationAudit", config);
+        breaker.getEventPublisher().onStateTransition(event -> log.warn(
+                "RESILIENCE_CIRCUIT_BREAKER_STATE name={} transition={}",
+                event.getCircuitBreakerName(), event.getStateTransition()));
+        return breaker;
     }
 
     @Bean
@@ -80,6 +94,11 @@ public class AuditDeliveryResilienceConfiguration {
                 .waitDuration(waitDuration)
                 .retryOnException(TRANSIENT_REMOTE_FAILURE)
                 .build();
-        return Retry.of("identityConfigurationAudit", config);
+        Retry retry = Retry.of("identityConfigurationAudit", config);
+        retry.getEventPublisher().onRetry(event -> log.warn(
+                "RESILIENCE_RETRY name={} attempt={} errorType={}",
+                event.getName(), event.getNumberOfRetryAttempts(),
+                event.getLastThrowable().getClass().getSimpleName()));
+        return retry;
     }
 }

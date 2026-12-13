@@ -34,21 +34,44 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
 
         if (supplied != null && !valid(supplied)) {
             log.warn("REQUEST_REJECTED reason=INVALID_CORRELATION_ID method={} path={}",
-                    request.getMethod(), request.getRequestURI());
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid correlation id");
-            restore(previous);
+                    request.getMethod(), safePath(request.getRequestURI()));
+            try {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid correlation id");
+            } finally {
+                restore(previous);
+            }
             return;
         }
 
-        log.debug("REQUEST_STARTED method={} path={}", request.getMethod(), request.getRequestURI());
+        log.debug("REQUEST_STARTED method={} path={}", request.getMethod(), safePath(request.getRequestURI()));
         try {
             chain.doFilter(request, response);
         } finally {
-            long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
-            log.info("REQUEST_COMPLETED method={} path={} status={} durationMs={}",
-                    request.getMethod(), request.getRequestURI(), response.getStatus(), durationMs);
-            restore(previous);
+            try {
+                long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
+                log.info("REQUEST_COMPLETED method={} path={} status={} durationMs={}",
+                        request.getMethod(), safePath(request.getRequestURI()), response.getStatus(), durationMs);
+            } finally {
+                restore(previous);
+            }
         }
+    }
+
+    private static String safePath(String rawPath) {
+        String[] segments = rawPath.split("/");
+        StringBuilder safePath = new StringBuilder();
+        int visibleSegments = 0;
+        for (String segment : segments) {
+            if (segment.isEmpty()) {
+                continue;
+            }
+            safePath.append('/').append(segment);
+            if (++visibleSegments == 2) {
+                safePath.append("/{route}");
+                break;
+            }
+        }
+        return safePath.length() == 0 ? "/" : safePath.toString();
     }
 
     private static boolean valid(String value) {
