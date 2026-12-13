@@ -49,7 +49,7 @@ public class NotificationServiceImpl implements NotificationService {
  }
  @Override @PreAuthorize("isAuthenticated()") public Map<String,Object> execute(String method,String path,Map<String,String> variables,Map<String,Object> body,List<Long> bankIds,String actor,String trace){
   Map<String,Object>b=body==null?Map.of():body;Long bank=uniqueBank(bankIds);
-  if(path.startsWith("/api/queries")&&!path.equals("/api/queries/dashboard")&&!path.equals("/api/queries/metrics")&&!path.equals("/api/queries/search")&&!path.equals("/api/queries/export")&&!path.equals("/api/queries/bulk-assign")&&!path.equals("/api/queries/assigned")&&!path.equals("/api/queries/closed")&&!path.equals("/api/queries/overdue"))return queryOperations(method,path,variables,b,bank,actor);
+  if(path.startsWith("/api/queries")&&!path.equals("/api/queries/dashboard")&&!path.equals("/api/queries/metrics")&&!path.equals("/api/queries/search")&&!path.equals("/api/queries/export")&&!path.equals("/api/queries/bulk-assign")&&!path.equals("/api/queries/assigned")&&!path.equals("/api/queries/closed")&&!path.equals("/api/queries/overdue")&&!path.equals("/api/queries/aging"))return queryOperations(method,path,variables,b,bank,actor);
   if(path.equals("/api/queries/dashboard"))return dashboard(bank);
   if(path.equals("/api/queries"))return Map.of("queries",queries.findAll().stream().filter(q->bank.equals(q.getBankId())).toList());
   if(path.equals("/api/queries/assigned"))return Map.of("queries",queries.findAll().stream().filter(q->bank.equals(q.getBankId())).filter(q->q.getAssignedUserId()!=null&&q.getAssignedUserId().equals(parseActor(actor))).toList());

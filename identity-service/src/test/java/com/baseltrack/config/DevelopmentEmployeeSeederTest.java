@@ -2,6 +2,8 @@ package com.baseltrack.config;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -14,6 +16,7 @@ import com.baseltrack.entity.Bank;
 import com.baseltrack.entity.Permission;
 import com.baseltrack.entity.Role;
 import com.baseltrack.entity.RolePermission;
+import com.baseltrack.entity.UserRole;
 import com.baseltrack.repository.BankRepository;
 import com.baseltrack.repository.PasswordPolicyRepository;
 import com.baseltrack.repository.PermissionRepository;
@@ -25,6 +28,7 @@ import com.baseltrack.repository.UserRoleRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -204,6 +208,71 @@ class DevelopmentEmployeeSeederTest {
         verify(users, never()).save(any());
         verify(userRoles, never()).save(any());
         verify(bankAccess, never()).save(any());
+    }
+
+    @Test
+    void approvedBootstrapPersistsValidatedBanksRolesEmployeesAndAccessMappings() throws Exception {
+        UserRepository users = org.mockito.Mockito.mock(UserRepository.class);
+        RoleRepository roles = org.mockito.Mockito.mock(RoleRepository.class);
+        PermissionRepository permissions = org.mockito.Mockito.mock(PermissionRepository.class);
+        UserRoleRepository userRoles = org.mockito.Mockito.mock(UserRoleRepository.class);
+        RolePermissionRepository rolePermissions = org.mockito.Mockito.mock(RolePermissionRepository.class);
+        BankRepository banks = org.mockito.Mockito.mock(BankRepository.class);
+        UserBankAccessRepository bankAccess = org.mockito.Mockito.mock(UserBankAccessRepository.class);
+        PasswordPolicyRepository policies = org.mockito.Mockito.mock(PasswordPolicyRepository.class);
+        AtomicLong ids = new AtomicLong();
+        PasswordPolicy policy = new PasswordPolicy();
+        Permission permission = new Permission();
+        permission.setCode("APPROVED_PERMISSION");
+        permission.setStatus("ACTIVE");
+        ReflectionTestUtils.setField(permission, "id", 1L);
+
+        when(policies.findById(1L)).thenReturn(Optional.of(policy));
+        when(permissions.findByCode("APPROVED_PERMISSION")).thenReturn(Optional.of(permission));
+        when(permissions.findAll()).thenReturn(List.of(permission));
+        when(banks.findByCode(anyString())).thenReturn(Optional.empty());
+        when(banks.save(any(Bank.class))).thenAnswer(invocation -> {
+            Bank bank = invocation.getArgument(0);
+            ReflectionTestUtils.setField(bank, "id", ids.incrementAndGet());
+            return bank;
+        });
+        when(roles.save(any(Role.class))).thenAnswer(invocation -> {
+            Role role = invocation.getArgument(0);
+            ReflectionTestUtils.setField(role, "id", ids.incrementAndGet());
+            return role;
+        });
+        when(users.save(any())).thenAnswer(invocation -> {
+            com.baseltrack.entity.User user = invocation.getArgument(0);
+            user.setId(ids.incrementAndGet());
+            return user;
+        });
+
+        DevelopmentEmployeeSeeder seeder = new DevelopmentEmployeeSeeder(
+                new ObjectMapper(), users, roles, permissions, userRoles, rolePermissions,
+                banks, bankAccess, policies, new BCryptPasswordEncoder(),
+                "Dev-Only-Password-123",
+                allEmployees(),
+                approvedRolePermissions(),
+                approvedBanks(),
+                false);
+
+        seeder.run(approvedArguments());
+
+        verify(banks, times(2)).save(any(Bank.class));
+        verify(roles, times(11)).save(any(Role.class));
+        verify(rolePermissions, times(11)).save(any(RolePermission.class));
+        verify(users, times(11)).save(any(com.baseltrack.entity.User.class));
+        verify(userRoles, times(11)).save(any(UserRole.class));
+        verify(bankAccess, times(14)).save(any());
+
+        org.mockito.ArgumentCaptor<com.baseltrack.entity.User> savedUsers =
+                org.mockito.ArgumentCaptor.forClass(com.baseltrack.entity.User.class);
+        verify(users, times(11)).save(savedUsers.capture());
+        assertTrue(savedUsers.getAllValues().stream().allMatch(user ->
+                new BCryptPasswordEncoder().matches("Dev-Only-Password-123", user.getPasswordHash())
+                        && user.getPasswordExpiresAt().isAfter(user.getPasswordChangedAt())));
+        assertEquals(11, savedUsers.getAllValues().stream()
+                .map(com.baseltrack.entity.User::getUsername).distinct().count());
     }
 
     private static DefaultApplicationArguments approvedArguments() {

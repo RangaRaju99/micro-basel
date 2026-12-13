@@ -7,6 +7,7 @@ import com.baseltrack.mapper.*;
 import com.baseltrack.repository.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -80,5 +81,38 @@ class IngestionServiceImplTest {
   d.setProcessingStatus("PENDING");
   when(submissions.findById(8L)).thenReturn(Optional.of(d));
   assertThrows(InvalidStateException.class,()->service.reprocess(8L,"retry",List.of(1L),"trace"));
+ }
+
+ @Test void csvUploadValidationAndDownloadFollowMalwareGate() throws Exception{
+  SourceSystem source=new SourceSystem();source.setId(1L);source.setStatus("ACTIVE");
+  DataFeed feed=new DataFeed();feed.setId(2L);feed.setSourceSystemId(1L);feed.setFormat("CSV");feed.setStatus("ACTIVE");
+  when(sources.findById(1L)).thenReturn(Optional.of(source));
+  when(feeds.findById(2L)).thenReturn(Optional.of(feed));
+  when(submissions.save(any(DataSubmission.class))).thenAnswer(invocation->{
+   DataSubmission saved=invocation.getArgument(0);saved.setId(9L);return saved;
+  });
+  MockMultipartFile file=new MockMultipartFile("file","exposure.csv","text/csv",
+   "account,\"balance,amount\"\nA1,100\nA2\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  var uploaded=service.upload(new SubmissionUploadRequest(1L,2L,LocalDate.now(),null,null),
+   file,List.of(7L),"trace-upload");
+  assertEquals("UNVERIFIED",uploaded.malwareScanStatus());
+  ArgumentCaptor<DataSubmission> captured=org.mockito.ArgumentCaptor.forClass(DataSubmission.class);
+  verify(submissions).save(captured.capture());
+  DataSubmission submission=captured.getValue();
+  assertEquals("exposure.csv",submission.getOriginalFileName());
+  assertEquals(64,submission.getChecksum().length());
+  assertTrue(java.nio.file.Files.exists(temp.resolve(submission.getStorageReference())));
+
+  submission.setMalwareScanStatus("CLEAN");
+  when(submissions.findById(9L)).thenReturn(Optional.of(submission));
+  var validated=service.validateSubmission(9L,new ValidateSubmissionRequest("STRUCTURAL"),
+   List.of(7L),"trace-validate");
+  assertEquals(2,validated.recordCount());
+  assertEquals("VALID",validated.validationStatus());
+  verify(errors).save(any(com.baseltrack.entity.SubmissionError.class));
+
+  org.springframework.core.io.Resource downloaded=service.downloadSubmission(9L,List.of(7L));
+  assertTrue(downloaded.exists());
+  assertEquals(file.getSize(),downloaded.contentLength());
  }
 }

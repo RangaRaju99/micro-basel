@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -60,6 +61,53 @@ class ReportWorkflowServiceTest {
                 Map.of("actorUserId", "200", "remarks", "Approved"),
                 List.of(2L),
                 "trace-1"));
+    }
+
+    @Test
+    void startCreatesTheFixedVersionedWorkflowAndAssignments() {
+        ReportWorkflowService service = service();
+        RegulatoryReport report = report(7L, 2L, 3, 100L);
+        report.setFileReference("reports/7-v3.csv");
+        authenticate(100L, "Regulatory Reporting Analyst", "REPORT_GENERATE");
+        when(workflows.save(any())).thenAnswer(invocation -> {
+            WorkflowInstance saved = invocation.getArgument(0);
+            saved.setId(41L);
+            return saved;
+        });
+        java.util.concurrent.atomic.AtomicLong stageIds = new java.util.concurrent.atomic.AtomicLong(80);
+        when(stages.save(any())).thenAnswer(invocation -> {
+            WorkflowStage saved = invocation.getArgument(0);
+            saved.setId(stageIds.incrementAndGet());
+            return saved;
+        });
+        when(assignments.save(any())).thenAnswer(invocation -> {
+            WorkflowAssignment saved = invocation.getArgument(0);
+            saved.setId(saved.getWorkflowStageId() + 100);
+            return saved;
+        });
+
+        service.startForReportVersion(report, 100L, "trace-start");
+
+        ArgumentCaptor<WorkflowStage> stageCaptor = ArgumentCaptor.forClass(WorkflowStage.class);
+        verify(stages, org.mockito.Mockito.times(7)).save(stageCaptor.capture());
+        assertEquals(
+                List.of("RISK_REVIEW", "FINANCE_REVIEW",
+                        ReportWorkflowStagePolicy.INTERNAL_REGULATORY_GATE,
+                        "COMPLIANCE_CLEARANCE", "MANAGEMENT_APPROVAL",
+                        ReportWorkflowStagePolicy.SUBMISSION_EXECUTION,
+                        ReportWorkflowStagePolicy.POST_SUBMISSION_REVIEW),
+                stageCaptor.getAllValues().stream().map(WorkflowStage::getStageCode).toList());
+        assertTrue(stageCaptor.getAllValues().stream()
+                .allMatch(stage -> stage.getWorkflowId().equals(41L)
+                        && "PENDING".equals(stage.getStatus())));
+        verify(assignments, org.mockito.Mockito.times(6)).save(any(WorkflowAssignment.class));
+        verify(assignmentHistory, org.mockito.Mockito.times(6)).save(any(WorkflowAssignmentHistory.class));
+        ArgumentCaptor<WorkflowApprovalHistory> approvalCaptor =
+                ArgumentCaptor.forClass(WorkflowApprovalHistory.class);
+        verify(approvalHistory).save(approvalCaptor.capture());
+        assertEquals("REPORT_VERSION_CREATED", approvalCaptor.getValue().getAction());
+        assertEquals("USER", approvalCaptor.getValue().getActorType());
+        assertEquals(3, approvalCaptor.getValue().getReportVersion());
     }
 
     @Test
@@ -296,6 +344,271 @@ class ReportWorkflowServiceTest {
                 "trace-7"));
     }
 
+    @Test
+    void managerCanResolveAResponseWithoutClaimingAnUnverifiedReportChange() {
+        ReportWorkflowService service = service();
+        WorkflowInstance workflow = workflow(41L, 7L, 3, 100L);
+        RegulatoryReport report = submittedReport();
+        assign(workflow, report, postSubmissionStages().toArray(WorkflowStage[]::new));
+        when(workflows.findById(41L)).thenReturn(Optional.of(workflow));
+        when(reports.findById(7L)).thenReturn(Optional.of(report));
+        WorkflowQuery query = workflowQuery(91L, 41L, 3, "RESPONSE_SUBMITTED");
+        query.setResponseText("Correction details");
+        when(queries.findByIdForUpdate(91L)).thenReturn(Optional.of(query));
+        when(queries.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        authenticate(205L, "Senior Manager", "QUERY_UPDATE");
+
+        Map<String, Object> result = service.execute(
+                "POST",
+                "/api/workflows/41/queries/91/resolve",
+                Map.of("workflowId", "41", "queryId", "91"),
+                Map.of("reportModified", false, "resolution", "Clarification accepted"),
+                List.of(2L),
+                "trace-query-resolve");
+
+        assertEquals(query, result.get("query"));
+        assertEquals("RESOLVED", query.getStatus());
+        assertEquals(205L, query.getResolvedByUserId());
+        assertEquals("Clarification accepted", query.getResponseText());
+        assertEquals("QUERY_RAISED", workflow.getStatus());
+        verify(queryHistory).save(any(WorkflowQueryHistory.class));
+    }
+
+    @Test
+    void rejectionPersistsDecisionAndClosesTheCurrentReportWorkflow() {
+        ReportWorkflowService service = service();
+        WorkflowInstance workflow = workflow(41L, 7L, 3, 100L);
+        RegulatoryReport report = report(7L, 2L, 3, 100L);
+        WorkflowStage risk = stage(81L, 41L, "RISK_REVIEW", "PENDING");
+        assign(workflow, report, risk);
+        authenticate(202L, "Risk Analyst", "REPORT_RISK_REVIEW");
+
+        Map<String, Object> result = service.execute(
+                "POST",
+                "/api/workflows/41/reject",
+                Map.of("workflowId", "41"),
+                Map.of("remarks", "Evidence is insufficient"),
+                List.of(2L),
+                "trace-reject");
+
+        assertEquals("REJECTED", result.get("action"));
+        assertEquals("REJECTED", risk.getStatus());
+        assertEquals("REJECTED", workflow.getStatus());
+        assertEquals("REJECTED", report.getApprovalStatus());
+        verify(workflows).save(workflow);
+        verify(reports).save(report);
+        ArgumentCaptor<WorkflowApprovalHistory> saved =
+                ArgumentCaptor.forClass(WorkflowApprovalHistory.class);
+        verify(approvalHistory).save(saved.capture());
+        assertEquals("Evidence is insufficient", saved.getValue().getRemarks());
+        assertEquals(3, saved.getValue().getReportVersion());
+    }
+
+    @Test
+    void rejectionWithoutAReasonDoesNotChangeWorkflowState() {
+        ReportWorkflowService service = service();
+        WorkflowInstance workflow = workflow(41L, 7L, 3, 100L);
+        RegulatoryReport report = report(7L, 2L, 3, 100L);
+        WorkflowStage risk = stage(81L, 41L, "RISK_REVIEW", "PENDING");
+        assign(workflow, report, risk);
+        authenticate(202L, "Risk Analyst", "REPORT_RISK_REVIEW");
+
+        assertThrows(InvalidRequestException.class, () -> service.execute(
+                "POST",
+                "/api/workflows/41/reject",
+                Map.of("workflowId", "41"),
+                Map.of(),
+                List.of(2L),
+                "trace-reject-empty"));
+
+        assertEquals("PENDING", workflow.getStatus());
+        assertEquals("PENDING", risk.getStatus());
+        verify(approvalHistory, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    void workflowStageAssignmentCannotChangeThePolicyDefinedRole() {
+        ReportWorkflowService service = service();
+        WorkflowInstance workflow = workflow(41L, 7L, 3, 100L);
+        RegulatoryReport report = report(7L, 2L, 3, 100L);
+        WorkflowStage risk = stage(81L, 41L, "RISK_REVIEW", "PENDING");
+        assign(workflow, report, risk);
+        authenticate(300L, "Senior Manager", "WORKFLOW_ASSIGN");
+
+        assertThrows(InvalidRequestException.class, () -> service.execute(
+                "POST",
+                "/api/workflows/41/assign",
+                Map.of("workflowId", "41"),
+                Map.of("assignedRole", "Finance Approver"),
+                List.of(2L),
+                "trace-assign-role"));
+
+        verify(assignmentHistory, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    void seniorManagerCanReassignTheCurrentStageWithoutChangingItsPolicyRole() {
+        ReportWorkflowService service = service();
+        WorkflowInstance workflow = workflow(41L, 7L, 3, 100L);
+        RegulatoryReport report = report(7L, 2L, 3, 100L);
+        WorkflowStage risk = stage(81L, 41L, "RISK_REVIEW", "PENDING");
+        assign(workflow, report, risk);
+        when(assignments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        authenticate(300L, "Senior Manager", "WORKFLOW_ASSIGN");
+
+        Map<String, Object> result = service.execute(
+                "POST",
+                "/api/workflows/41/assign",
+                Map.of("workflowId", "41"),
+                Map.of(),
+                List.of(2L),
+                "trace-assign");
+
+        WorkflowAssignment saved = (WorkflowAssignment) result.get("assignment");
+        assertEquals("Risk Analyst", saved.getAssignedRole());
+        assertEquals("PENDING", saved.getStatus());
+        ArgumentCaptor<WorkflowAssignmentHistory> history =
+                ArgumentCaptor.forClass(WorkflowAssignmentHistory.class);
+        verify(assignmentHistory).save(history.capture());
+        assertEquals("ASSIGNED", history.getValue().getAction());
+        assertEquals(300L, history.getValue().getActorUserId());
+        assertEquals(3, history.getValue().getReportVersion());
+    }
+
+    @Test
+    void regulatoryReviewerCanRaiseAQueryDuringPostSubmissionReview() {
+        ReportWorkflowService service = service();
+        WorkflowInstance workflow = workflow(41L, 7L, 3, 100L);
+        RegulatoryReport report = submittedReport();
+        List<WorkflowStage> workflowStages = postSubmissionStages();
+        assign(workflow, report, workflowStages.toArray(WorkflowStage[]::new));
+        when(reports.findById(7L)).thenReturn(Optional.of(report));
+        when(queries.save(any())).thenAnswer(invocation -> {
+            WorkflowQuery query = invocation.getArgument(0);
+            query.setId(91L);
+            return query;
+        });
+        authenticate(300L, "Regulatory Reviewer", "REPORT_REGULATORY_REVIEW");
+
+        Map<String, Object> result = service.execute(
+                "POST",
+                "/api/workflows/41/queries",
+                Map.of("workflowId", "41"),
+                Map.of("queryText", "Explain the reported exposure"),
+                List.of(2L),
+                "trace-query-open");
+
+        WorkflowQuery query = (WorkflowQuery) result.get("query");
+        assertEquals(91L, query.getId());
+        assertEquals(3, query.getReportVersion());
+        assertEquals("OPEN", query.getStatus());
+        assertEquals(300L, query.getRaisedByUserId());
+        assertEquals("QUERY_RAISED", workflow.getStatus());
+        ArgumentCaptor<WorkflowQueryHistory> saved =
+                ArgumentCaptor.forClass(WorkflowQueryHistory.class);
+        verify(queryHistory).save(saved.capture());
+        assertEquals("QUERY_RAISED", saved.getValue().getAction());
+    }
+
+    @Test
+    void onlyAnIndependentReviewerCanAcceptAResolvedQuery() {
+        ReportWorkflowService service = service();
+        WorkflowInstance workflow = workflow(41L, 7L, 3, 100L);
+        RegulatoryReport report = submittedReport();
+        assign(workflow, report, postSubmissionStages().toArray(WorkflowStage[]::new));
+        when(reports.findById(7L)).thenReturn(Optional.of(report));
+        WorkflowQuery query = workflowQuery(91L, 41L, 3, "RESOLVED");
+        query.setRaisedByUserId(301L);
+        query.setResponseByUserId(201L);
+        query.setResolvedByUserId(205L);
+        when(queries.findByIdForUpdate(91L)).thenReturn(Optional.of(query));
+        when(queries.existsByWorkflowIdAndReportVersionAndStatusIn(
+                41L, 3, List.of("OPEN", "ASSIGNED", "RESPONSE_SUBMITTED", "RESOLVED", "REOPENED")))
+                .thenReturn(false);
+        when(reports.findById(7L)).thenReturn(Optional.of(report));
+        authenticate(300L, "Regulatory Reviewer", "REPORT_REGULATORY_REVIEW");
+
+        Map<String, Object> result = service.execute(
+                "POST",
+                "/api/workflows/41/queries/91/accept",
+                Map.of("workflowId", "41", "queryId", "91"),
+                Map.of("remarks", "Resolution verified"),
+                List.of(2L),
+                "trace-query-accept");
+
+        assertEquals(query, result.get("query"));
+        assertEquals("ACCEPTED", query.getStatus());
+        assertEquals("PENDING", workflow.getStatus());
+        ArgumentCaptor<WorkflowQueryHistory> saved =
+                ArgumentCaptor.forClass(WorkflowQueryHistory.class);
+        verify(queryHistory).save(saved.capture());
+        assertEquals("REVIEWER_ACCEPTED", saved.getValue().getAction());
+        assertEquals("Resolution verified", saved.getValue().getRemarks());
+    }
+
+    @Test
+    void reopeningAcceptedQueryClearsDelegatedCorrectionState() {
+        ReportWorkflowService service = service();
+        WorkflowInstance workflow = workflow(41L, 7L, 3, 100L);
+        RegulatoryReport report = submittedReport();
+        assign(workflow, report, postSubmissionStages().toArray(WorkflowStage[]::new));
+        when(reports.findById(7L)).thenReturn(Optional.of(report));
+        WorkflowQuery query = workflowQuery(91L, 41L, 3, "ACCEPTED");
+        query.setAssignedUserId(201L);
+        query.setAssignedRole("Risk Analyst");
+        query.setResponseText("Correction details");
+        query.setResponseByUserId(201L);
+        query.setResolvedByUserId(205L);
+        when(queries.findByIdForUpdate(91L)).thenReturn(Optional.of(query));
+        when(queries.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        authenticate(300L, "Regulatory Reviewer", "REPORT_REGULATORY_REVIEW");
+
+        service.execute(
+                "POST",
+                "/api/workflows/41/queries/91/reopen",
+                Map.of("workflowId", "41", "queryId", "91"),
+                Map.of("remarks", "Additional evidence required"),
+                List.of(2L),
+                "trace-query-reopen");
+
+        assertEquals("REOPENED", query.getStatus());
+        assertNull(query.getAssignedUserId());
+        assertNull(query.getAssignedRole());
+        assertNull(query.getResponseText());
+        assertNull(query.getResponseByUserId());
+        assertNull(query.getResolvedByUserId());
+        assertEquals("QUERY_RAISED", workflow.getStatus());
+        verify(queryHistory).save(any(WorkflowQueryHistory.class));
+    }
+
+    @Test
+    void delegatedCorrectionRoleCanSubmitResponseToItsAssignedQuery() {
+        ReportWorkflowService service = service();
+        WorkflowInstance workflow = workflow(41L, 7L, 3, 100L);
+        RegulatoryReport report = submittedReport();
+        assign(workflow, report, postSubmissionStages().toArray(WorkflowStage[]::new));
+        when(reports.findById(7L)).thenReturn(Optional.of(report));
+        WorkflowQuery query = workflowQuery(91L, 41L, 3, "ASSIGNED");
+        query.setAssignedUserId(201L);
+        query.setAssignedRole("Risk Analyst");
+        when(queries.findByIdForUpdate(91L)).thenReturn(Optional.of(query));
+        when(queries.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        authenticate(201L, "Risk Analyst", "CALCULATION_EXECUTE");
+
+        service.execute(
+                "POST",
+                "/api/workflows/41/queries/91/responses",
+                Map.of("workflowId", "41", "queryId", "91"),
+                Map.of("responseText", "Exposure calculation is corrected"),
+                List.of(2L),
+                "trace-query-response");
+
+        assertEquals("RESPONSE_SUBMITTED", query.getStatus());
+        assertEquals(201L, query.getResponseByUserId());
+        assertEquals("Exposure calculation is corrected", query.getResponseText());
+        verify(queryHistory).save(any(WorkflowQueryHistory.class));
+    }
+
     private ReportWorkflowService service() {
         return new ReportWorkflowService(
                 reports, workflows, stages, assignments, approvalHistory,
@@ -353,6 +666,33 @@ class ReportWorkflowServiceTest {
         stage.setSequenceNumber((int) (id - 80));
         stage.setStatus(status);
         return stage;
+    }
+
+    private RegulatoryReport submittedReport() {
+        RegulatoryReport report = report(7L, 2L, 3, 100L);
+        report.setApprovalStatus("APPROVED");
+        report.setSubmissionStatus("INTERNALLY_SUBMITTED");
+        return report;
+    }
+
+    private List<WorkflowStage> postSubmissionStages() {
+        return List.of(
+                stage(81L, 41L, "RISK_REVIEW", "APPROVED"),
+                stage(82L, 41L, "FINANCE_REVIEW", "APPROVED"),
+                stage(83L, 41L, ReportWorkflowStagePolicy.INTERNAL_REGULATORY_GATE, "SATISFIED"),
+                stage(84L, 41L, "COMPLIANCE_CLEARANCE", "APPROVED"),
+                stage(85L, 41L, "MANAGEMENT_APPROVAL", "APPROVED"),
+                stage(86L, 41L, ReportWorkflowStagePolicy.SUBMISSION_EXECUTION, "APPROVED"),
+                stage(87L, 41L, ReportWorkflowStagePolicy.POST_SUBMISSION_REVIEW, "PENDING"));
+    }
+
+    private WorkflowQuery workflowQuery(Long id, Long workflowId, int version, String status) {
+        WorkflowQuery query = new WorkflowQuery();
+        query.setId(id);
+        query.setWorkflowId(workflowId);
+        query.setReportVersion(version);
+        query.setStatus(status);
+        return query;
     }
 
     private WorkflowApprovalHistory approval(Long stageId, Long actorId, int version) {

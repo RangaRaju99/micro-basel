@@ -2,19 +2,22 @@
 
 ## Dedicated testing campaign — current checkpoint
 
-- Fresh full-reactor tests: 2,486
+- Fresh full-reactor tests: 2,558
 - Failures/errors/skips: 0/0/0
-- Added 9 Calculation snapshot/lock/approval tests
-- Added 13 Configuration behavior tests
-- Added 8 Ingestion lifecycle tests
-- Post-batch line coverage: 48.16%
-- Post-batch branch coverage: 30.81%
-- Post-batch instruction coverage: 38.84%
+- Latest batch added seven trusted-header filter suites, Ingestion signature-verification tests, a Gateway signed session-validation client test, and Reporting workflow lifecycle tests
+- Fixed the Notification aging endpoint dispatch uncovered by the new regression test
+- `src/main/java` line coverage: 62.17%
+- `src/main/java` branch coverage: 42.02%
+- `src/main/java` instruction coverage: 50.01%
+- `src/test/java` line coverage: 98.76% (test-code execution, not production coverage)
+- Combined source line coverage: 76.31% (`src/main/java` plus `src/test/java`)
+- At least 2,033 additional `src/main/java` lines must be covered to exceed 90% line coverage.
 
-Mandatory targets remain unmet. The campaign is resumable from module-level
-branch gaps listed below.
+The requested >90% line goal remains unmet. These figures exclude test sources
+and generated-only source files; the campaign is resumable from module-level
+gaps listed below.
 
-## Fresh baseline
+## Historical baseline
 
 - Source revision: current working tree after the first implementation slices.
 - Fresh full-reactor test build: `mvn test`
@@ -29,15 +32,14 @@ branch gaps listed below.
 Coverage totals are weighted from the nine module JaCoCo XML reports, not an
 unweighted average of module percentages.
 
-## Targets
+## Targets (`src/main/java` scope)
 
 | Milestone | Line | Branch |
 |---|---:|---:|
-| Current baseline | 46.18% | 29.20% |
+| Current measured coverage | 62.17% | 42.02% |
 | Milestone 1 | 65% | 50% |
 | Milestone 2 | 80% | 70% |
-| Milestone 3 | 90% | 85% |
-| Final | 95% | 91% |
+| User's sufficient threshold | >90% | — |
 
 ## Highest-priority gaps
 
