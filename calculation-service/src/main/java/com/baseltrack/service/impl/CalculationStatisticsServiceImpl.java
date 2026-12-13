@@ -42,7 +42,10 @@ public class CalculationStatisticsServiceImpl implements CalculationStatisticsSe
     }
 
     private long count(List<Long> banks, Instant from, Instant to, CalculationStatus status) {
-        return runs.countByAuthorizedBanksAndCreatedAt(
-                banks, from, to, status == null ? null : status.name());
+        return runs.findByBankIdIn(banks).stream()
+                .filter(run -> from == null || !run.getCreatedAt().isBefore(from))
+                .filter(run -> to == null || run.getCreatedAt().isBefore(to))
+                .filter(run -> status == null || status.name().equals(run.getStatus()))
+                .count();
     }
 }

@@ -1,0 +1,20 @@
+﻿{
+    "RunId":  "20261213-151102-45ac3885",
+    "CreatedUtc":  "2026-12-13T09:41:34.3955059+00:00",
+    "BaseUrl":  "http://localhost:8080",
+    "PublishedOperations":  250,
+    "ProtectedOperations":  245,
+    "PublicOperations":  5,
+    "OpenApiSecurityContractErrors":  0,
+    "UnauthenticatedOperationsPassed":  245,
+    "UnauthenticatedOperationFailures":  0,
+    "PublicOperationsVerified":  14,
+    "ReadOnlySmokePassed":  94,
+    "ReadOnlySmokeBlocked":  24,
+    "ReadOnlySmokeFailed":  2,
+    "IdentityAndRbacPassed":  72,
+    "IdentityAndRbacFailed":  1,
+    "SecretsWritten":  false,
+    "PasswordsOrTokensWritten":  false,
+    "Note":  "Protected operation checks use no JWT; positive smoke tests are read-only. Unavailable provider flows are reported as blocked."
+}

@@ -39,6 +39,8 @@ public interface CalculationRunRepository extends JpaRepository<CalculationRun, 
 
     long countByBankIdInAndStatus(Collection<Long> bankIds, String status);
 
+    List<CalculationRun> findByBankIdIn(Collection<Long> bankIds);
+
     @Query("""
             select count(run) from CalculationRun run
             where run.bankId in :bankIds
