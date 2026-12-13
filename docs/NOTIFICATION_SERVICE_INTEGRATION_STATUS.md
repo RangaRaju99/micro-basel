@@ -1,5 +1,15 @@
 # Notification Service Integration Status
 
+## Current implementation update
+
+- A hidden `POST /internal/notifications/events` contract is implemented.
+- It accepts typed `InternalNotificationEventRequest`.
+- It persists an in-database notification record.
+- Duplicate event IDs are idempotent for `NOTIFICATION + eventId`.
+- External delivery status is `NOT_CONFIGURED`.
+- The public `/api/notifications/send` route remains Gateway default-denied.
+- SMTP remains disabled unless separately configured.
+
 | Source | Target | Operation | Status |
 |---|---|---|---|
 | Reporting | Notification | Report event receipt | Pending actual Phase 14 handoff |

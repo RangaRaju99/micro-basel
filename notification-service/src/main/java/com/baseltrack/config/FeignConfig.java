@@ -13,15 +13,28 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.Instant;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 @Configuration
 public class FeignConfig {
     private final InternalRequestSigner signer;
     private final String serviceName;
+    private final byte[] notificationIdentityKey;
 
-    public FeignConfig(InternalRequestSigner signer, @Value("${spring.application.name}") String serviceName) {
+    public FeignConfig(
+            InternalRequestSigner signer,
+            @Value("${spring.application.name}") String serviceName,
+            @Value("${notification.identity-signing-secret:}") String notificationIdentitySecret) {
         this.signer = signer;
         this.serviceName = serviceName;
+        this.notificationIdentityKey = notificationIdentitySecret == null || notificationIdentitySecret.isBlank()
+                ? null : Base64.getDecoder().decode(notificationIdentitySecret);
+        if (this.notificationIdentityKey != null && this.notificationIdentityKey.length < 32) {
+            throw new IllegalArgumentException("Notification-to-Identity signing secret must decode to at least 32 bytes");
+        }
     }
 
     @Bean
@@ -41,8 +54,11 @@ public class FeignConfig {
             String target = template.feignTarget().name();
             String timestamp = Long.toString(Instant.now().toEpochMilli());
             String nonce = UUID.randomUUID().toString();
-            String signature = signer.sign(template.method(), template.url(), template.queryLine(), target, serviceName,
-                    timestamp, nonce, userId, username, roles, permissions, bankIds, sessionId, correlationId);
+            String signature = "identity-service".equals(target) && notificationIdentityKey != null
+                    ? signWithKey(template.method(), template.url(), template.queryLine(), target, serviceName,
+                            timestamp, nonce, userId, username, roles, permissions, bankIds, sessionId, correlationId)
+                    : signer.sign(template.method(), template.url(), template.queryLine(), target, serviceName,
+                            timestamp, nonce, userId, username, roles, permissions, bankIds, sessionId, correlationId);
 
             removeUntrustedHeaders(template);
             template.header(HeaderConstants.USER_ID, userId);
@@ -58,6 +74,25 @@ public class FeignConfig {
             template.header(HeaderConstants.INTERNAL_NONCE, nonce);
             template.header(HeaderConstants.INTERNAL_SIGNATURE, signature);
         };
+    }
+
+    private String signWithKey(String... values) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(notificationIdentityKey, "HmacSHA256"));
+            for (String value : values) {
+                byte[] bytes = value == null ? new byte[0] : value.getBytes(StandardCharsets.UTF_8);
+                mac.update(intBytes(bytes.length));
+                mac.update(bytes);
+            }
+            return Base64.getEncoder().encodeToString(mac.doFinal());
+        } catch (Exception exception) {
+            throw new IllegalStateException("Notification-to-Identity signature unavailable", exception);
+        }
+    }
+
+    private static byte[] intBytes(int value) {
+        return new byte[]{(byte)(value >>> 24),(byte)(value >>> 16),(byte)(value >>> 8),(byte)value};
     }
 
     private static GatewayPrincipal principal() {

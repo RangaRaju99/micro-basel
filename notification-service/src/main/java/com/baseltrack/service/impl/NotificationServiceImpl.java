@@ -1,6 +1,8 @@
 package com.baseltrack.service.impl;
 import com.baseltrack.dto.request.CreateNotificationRequest;
+import com.baseltrack.dto.request.InternalNotificationEventRequest;
 import com.baseltrack.dto.response.NotificationResponse;
+import com.baseltrack.dto.response.InternalNotificationEventResponse;
 import com.baseltrack.entity.*;
 import com.baseltrack.exception.*;
 import com.baseltrack.mapper.NotificationRecordMapper;
@@ -27,6 +29,24 @@ public class NotificationServiceImpl implements NotificationService {
  @Override public NotificationResponse create(CreateNotificationRequest r){return notificationRecordMapper.toResponse(legacy.save(notificationRecordMapper.toEntity(r)));}
  @Override public NotificationResponse get(Long id){return legacy.findById(id).map(notificationRecordMapper::toResponse).orElseThrow(()->new ResourceNotFoundException("Notification not found"));}
  @Override public java.util.List<NotificationResponse> list(){return notificationRecordMapper.toResponses(legacy.findAll());}
+ @Override public InternalNotificationEventResponse createEvent(InternalNotificationEventRequest request){
+  if(request.recipientUserId()==null&&(request.recipientRole()==null||request.recipientRole().isBlank()))
+   throw new InvalidRequestException("A recipient user or role is required");
+  String entity=request.relatedEntity()==null||request.relatedEntity().isBlank()?"NOTIFICATION":request.relatedEntity();
+  String entityId=request.eventId();
+  java.util.Optional<Notification> existing=notifications.findByRelatedEntityAndRelatedEntityId(entity,entityId);
+  if(existing.isPresent())return new InternalNotificationEventResponse(existing.get().getId(),request.eventId(),"PERSISTED","NOT_CONFIGURED",true);
+  Notification n=new Notification();
+  n.setRecipientUserId(request.recipientUserId());
+  n.setRecipientRole(request.recipientRole());
+  n.setNotificationType(request.notificationType());
+  n.setMessage(request.message());
+  n.setRelatedEntity(entity);
+  n.setRelatedEntityId(entityId);
+  n.setStatus("UNREAD");
+  n=notifications.save(n);
+  return new InternalNotificationEventResponse(n.getId(),request.eventId(),"PERSISTED","NOT_CONFIGURED",false);
+ }
  @Override @PreAuthorize("isAuthenticated()") public Map<String,Object> execute(String method,String path,Map<String,String> variables,Map<String,Object> body,List<Long> bankIds,String actor,String trace){
   Map<String,Object>b=body==null?Map.of():body;Long bank=uniqueBank(bankIds);
   if(path.startsWith("/api/queries")&&!path.equals("/api/queries/dashboard")&&!path.equals("/api/queries/metrics")&&!path.equals("/api/queries/search")&&!path.equals("/api/queries/export")&&!path.equals("/api/queries/bulk-assign")&&!path.equals("/api/queries/assigned")&&!path.equals("/api/queries/closed")&&!path.equals("/api/queries/overdue"))return queryOperations(method,path,variables,b,bank,actor);

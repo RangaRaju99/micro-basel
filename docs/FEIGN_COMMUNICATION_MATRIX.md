@@ -1,5 +1,17 @@
 # Feign Communication Matrix
 
+## Fresh implementation status — 2026-12-13
+
+| Relationship | Source status | HMAC | Tests | Live result |
+|---|---|---|---|---|
+| API Gateway -> Identity | Implemented | Target-specific | Gateway/Identity tests | Profile/session verification live |
+| Calculation -> Reconciliation | Implemented | Caller-target key | Unit/provider tests | Transport live; result BLOCKED |
+| Identity -> Configuration | Implemented | Caller-target key | Unit/outbox tests | Live acknowledgment not separately verified |
+| Reporting -> Calculation snapshot | Implemented as typed provider | Reporting-to-Calculation key; internal route | 4 provider tests | HTTP live verification pending |
+| Reporting -> Identity eligibility | Typed client/provider implemented | Reporting-to-Identity key | 3 provider tests | HTTP live verification pending |
+| Notification -> Identity eligibility | Typed client/provider implemented | Notification-to-Identity key | 3 provider tests | HTTP live verification pending |
+| Notification -> internal event receiver | Implemented | HMAC-filtered internal route | 2 persistence tests | Unit verified |
+
 ## Phase 21R2 status
 
 - Generic configuration Feign clients were removed.

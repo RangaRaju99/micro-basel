@@ -3,6 +3,7 @@ package com.baseltrack.security;
 import com.baseltrack.util.HeaderConstants;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Mac;
@@ -15,6 +16,8 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Verifies and signs trusted internal requests with a secret separate from JWT_SECRET. */
@@ -22,14 +25,29 @@ import java.util.concurrent.ConcurrentHashMap;
 public class InternalRequestSigner {
     private static final long MAX_AGE_MS = 300_000L;
     private final SecretKey key;
+    private final Map<String, SecretKey> callerKeys;
     private final ConcurrentHashMap<String, Long> replayCache = new ConcurrentHashMap<>();
 
     public InternalRequestSigner(@Value("${internal-signing.secret}") String secret) {
+        this(secret, "", "");
+    }
+
+    @Autowired
+    public InternalRequestSigner(
+            @Value("${internal-signing.secret}") String secret,
+            @Value("${reporting.identity-signing-secret:}") String reportingIdentitySecret,
+            @Value("${notification.identity-signing-secret:}") String notificationIdentitySecret) {
         byte[] decoded = Base64.getDecoder().decode(secret);
         if (decoded.length < 32) {
             throw new IllegalArgumentException("Internal signing secret must decode to at least 32 bytes");
         }
         this.key = new SecretKeySpec(decoded, "HmacSHA256");
+        Map<String, SecretKey> keys = new HashMap<>();
+        keys.put("api-gateway", this.key);
+        keys.put("configuration-service", this.key);
+        addCallerKey(keys, "reporting-service", reportingIdentitySecret);
+        addCallerKey(keys, "notification-service", notificationIdentitySecret);
+        this.callerKeys = Map.copyOf(keys);
     }
 
     public void verify(HttpServletRequest request, String expectedTarget) {
@@ -58,7 +76,11 @@ public class InternalRequestSigner {
             throw new IllegalArgumentException("Invalid internal nonce");
         }
 
-        String expected = sign(method, path, request.getQueryString(), target, caller, timestamp, nonce,
+        SecretKey callerKey = callerKeys.get(caller);
+        if (callerKey == null) {
+            throw new IllegalArgumentException("Untrusted internal caller");
+        }
+        String expected = signWithKey(callerKey, method, path, request.getQueryString(), target, caller, timestamp, nonce,
                 value(request, HeaderConstants.USER_ID),
                 value(request, HeaderConstants.USERNAME),
                 value(request, HeaderConstants.ROLES),
@@ -79,9 +101,21 @@ public class InternalRequestSigner {
     }
 
     public String sign(String... values) {
+        return signWithKey(key, values);
+    }
+
+    public String signForCaller(String caller, String... values) {
+        SecretKey callerKey = callerKeys.get(caller);
+        if (callerKey == null) {
+            throw new IllegalStateException("No internal signing key is configured for caller: " + caller);
+        }
+        return signWithKey(callerKey, values);
+    }
+
+    private static String signWithKey(SecretKey signingKey, String... values) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(key);
+            mac.init(signingKey);
             for (String value : values) {
                 byte[] bytes = value == null ? new byte[0] : value.getBytes(StandardCharsets.UTF_8);
                 mac.update(intBytes(bytes.length));
@@ -91,6 +125,17 @@ public class InternalRequestSigner {
         } catch (NoSuchAlgorithmException | InvalidKeyException exception) {
             throw new IllegalStateException("Internal request signer is unavailable", exception);
         }
+    }
+
+    private static void addCallerKey(Map<String, SecretKey> keys, String caller, String secret) {
+        if (secret == null || secret.isBlank()) {
+            return;
+        }
+        byte[] decoded = Base64.getDecoder().decode(secret);
+        if (decoded.length < 32) {
+            throw new IllegalArgumentException("Caller signing secret must decode to at least 32 bytes");
+        }
+        keys.put(caller, new SecretKeySpec(decoded, "HmacSHA256"));
     }
 
     private static String required(HttpServletRequest request, String header) {
@@ -114,7 +159,10 @@ public class InternalRequestSigner {
 
     private static boolean isAllowedCaller(String target,String caller) {
         if ("identity-service".equals(target)) {
-            return "api-gateway".equals(caller)||"configuration-service".equals(caller);
+            return "api-gateway".equals(caller)
+                    || "configuration-service".equals(caller)
+                    || "reporting-service".equals(caller)
+                    || "notification-service".equals(caller);
         }
         return false;
     }

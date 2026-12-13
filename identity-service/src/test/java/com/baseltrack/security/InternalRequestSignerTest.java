@@ -18,6 +18,37 @@ class InternalRequestSignerTest {
     private final InternalRequestSigner signer = new InternalRequestSigner(SECRET);
 
     @Test
+    void acceptsReportingCallerWithDedicatedKey() {
+        String reportingSecret = Base64.getEncoder().encodeToString(
+                "reporting-caller-dedicated-key-32-bytes".getBytes());
+        InternalRequestSigner callerAware = new InternalRequestSigner(
+                SECRET, reportingSecret, "");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST",
+                "/internal/employees/eligibility");
+        String timestamp = Long.toString(Instant.now().toEpochMilli());
+        String nonce = UUID.randomUUID().toString();
+        request.addHeader(HeaderConstants.INTERNAL_TARGET, "identity-service");
+        request.addHeader(HeaderConstants.CALLER_SERVICE, "reporting-service");
+        request.addHeader(HeaderConstants.INTERNAL_TIMESTAMP, timestamp);
+        request.addHeader(HeaderConstants.INTERNAL_NONCE, nonce);
+        request.addHeader(HeaderConstants.USER_ID, "205");
+        request.addHeader(HeaderConstants.USERNAME, "EMP1005");
+        request.addHeader(HeaderConstants.ROLES, "Regulatory Reporting Analyst");
+        request.addHeader(HeaderConstants.PERMISSIONS, "REPORT_GENERATE");
+        request.addHeader(HeaderConstants.BANK_IDS, "1");
+        request.addHeader(HeaderConstants.SESSION_ID, "fictional-session");
+        request.addHeader(HeaderConstants.CORRELATION_ID, "fictional-correlation");
+        request.addHeader(HeaderConstants.INTERNAL_SIGNATURE,
+                callerAware.signForCaller("reporting-service",
+                        "POST", "/internal/employees/eligibility", null,
+                        "identity-service", "reporting-service", timestamp, nonce,
+                        "205", "EMP1005", "Regulatory Reporting Analyst",
+                        "REPORT_GENERATE", "1", "fictional-session", "fictional-correlation"));
+
+        assertDoesNotThrow(() -> callerAware.verify(request, "identity-service"));
+    }
+
+    @Test
     void acceptsValidSignedRequest() {
         MockHttpServletRequest request = signedRequest("nonce-1");
 

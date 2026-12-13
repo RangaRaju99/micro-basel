@@ -29,7 +29,10 @@ function Set-BaselTrackEnvironment {
         "GATEWAY_TO_REPORTING_SIGNING_KEY",
         "GATEWAY_TO_NOTIFICATION_SIGNING_KEY",
         "IDENTITY_TO_CONFIGURATION_SIGNING_KEY",
-        "CALCULATION_TO_RECONCILIATION_SIGNING_KEY"
+        "CALCULATION_TO_RECONCILIATION_SIGNING_KEY",
+        "REPORTING_TO_CALCULATION_SIGNING_KEY",
+        "REPORTING_TO_IDENTITY_SIGNING_KEY",
+        "NOTIFICATION_TO_IDENTITY_SIGNING_KEY"
     )
     $managedSecrets = @("BASELTRACK_SECRET", "JWT_SECRET") + $signingKeys
     foreach ($name in $managedSecrets) {
@@ -98,13 +101,13 @@ function Set-BaselTrackEnvironment {
 
     $keyAssignments = @{
         "api-gateway" = @("JWT_SECRET") + $signingKeys[0..6]
-        "identity-service" = @("JWT_SECRET", $signingKeys[0], $signingKeys[7])
+        "identity-service" = @("JWT_SECRET", $signingKeys[0], $signingKeys[7], $signingKeys[9], $signingKeys[10])
         "configuration-service" = @($signingKeys[1], $signingKeys[7])
         "ingestion-service" = @($signingKeys[2])
-        "calculation-service" = @($signingKeys[3], $signingKeys[8])
+        "calculation-service" = @($signingKeys[3], $signingKeys[8], $signingKeys[9])
         "reconciliation-service" = @($signingKeys[4], $signingKeys[8])
-        "reporting-service" = @($signingKeys[5])
-        "notification-service" = @($signingKeys[6])
+        "reporting-service" = @($signingKeys[5], $signingKeys[9], $signingKeys[10])
+        "notification-service" = @($signingKeys[6], $signingKeys[11])
         "eureka-server" = @()
         "compose" = @("JWT_SECRET") + $signingKeys
     }

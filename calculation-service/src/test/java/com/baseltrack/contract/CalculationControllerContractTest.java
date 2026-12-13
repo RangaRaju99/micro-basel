@@ -101,6 +101,9 @@ class CalculationControllerContractTest {
                 assertFalse(responseType.contains("java.util.Map"), "Map business response: " + method);
                 assertRequestBodiesAreTyped(method);
                 for (String path : paths(method)) {
+                    if (path.startsWith("/internal/")) {
+                        continue;
+                    }
                     assertTrue(actual.add(httpMethod + " " + path),
                             "Duplicate route " + httpMethod + " " + path);
                 }

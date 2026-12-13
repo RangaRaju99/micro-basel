@@ -5,7 +5,9 @@ import com.baseltrack.entity.*;
 import com.baseltrack.exception.*;
 import com.baseltrack.mapper.ReportRecordMapper;
 import com.baseltrack.repository.*;
+import com.baseltrack.client.CalculationSnapshotProvider;
 import com.baseltrack.service.ReportService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,7 +23,14 @@ public class ReportServiceImpl implements ReportService {
  private final SupportingDocumentRepository documents;
  private final ReportWorkflowService workflowService;
  private final ReportRecordMapper reportRecordMapper;
- public ReportServiceImpl(ReportRepository legacy,ReportRequestRepository requests,ReportTemplateRepository templates,ReportTemplateVersionRepository templateVersions,RegulatoryReportRepository reports,SupportingDocumentRepository documents,ReportWorkflowService workflowService,ReportRecordMapper reportRecordMapper){this.legacy=legacy;this.requests=requests;this.templates=templates;this.templateVersions=templateVersions;this.reports=reports;this.documents=documents;this.workflowService=workflowService;this.reportRecordMapper=reportRecordMapper;}
+ private final CalculationSnapshotProvider snapshotProvider;
+ public ReportServiceImpl(ReportRepository legacy,ReportRequestRepository requests,ReportTemplateRepository templates,ReportTemplateVersionRepository templateVersions,RegulatoryReportRepository reports,SupportingDocumentRepository documents,ReportWorkflowService workflowService,ReportRecordMapper reportRecordMapper){
+  this(legacy,requests,templates,templateVersions,reports,documents,workflowService,reportRecordMapper,null);
+ }
+ @Autowired
+ public ReportServiceImpl(ReportRepository legacy,ReportRequestRepository requests,ReportTemplateRepository templates,ReportTemplateVersionRepository templateVersions,RegulatoryReportRepository reports,SupportingDocumentRepository documents,ReportWorkflowService workflowService,ReportRecordMapper reportRecordMapper,CalculationSnapshotProvider snapshotProvider){
+  this.legacy=legacy;this.requests=requests;this.templates=templates;this.templateVersions=templateVersions;this.reports=reports;this.documents=documents;this.workflowService=workflowService;this.reportRecordMapper=reportRecordMapper;this.snapshotProvider=snapshotProvider;
+ }
  @Override public ReportResponse create(CreateReportRequest r){return reportRecordMapper.toResponse(legacy.save(reportRecordMapper.toEntity(r)));}
  @Override public ReportResponse get(Long id){return legacy.findById(id).map(reportRecordMapper::toResponse).orElseThrow(()->new ResourceNotFoundException("Report not found"));}
  @Override public List<ReportResponse> list(){return reportRecordMapper.toResponses(legacy.findAll());}
@@ -69,12 +78,18 @@ public class ReportServiceImpl implements ReportService {
    Long templateVersionId=longValue(b,"templateVersionId");
    ReportTemplateVersion tv=templateVersions.findById(templateVersionId).orElseThrow(()->new ResourceNotFoundException("Template version not found"));
    if(!"APPROVED".equals(tv.getStatus()))throw new InvalidStateException("Template version is not approved");
-   if(!b.containsKey("calculationResultId"))throw new InvalidRequestException("Approved calculation result reference is required");longValue(b,"calculationResultId");
+   if(!b.containsKey("calculationSnapshotId")&&!b.containsKey("calculationResultId"))throw new InvalidRequestException("Approved calculation snapshot reference is required");
+   Long calculationSnapshotId=longValue(b,b.containsKey("calculationSnapshotId")?"calculationSnapshotId":"calculationResultId");
+   CalculationSnapshotProvider.SnapshotEligibility snapshotEligibility =
+           snapshotProvider==null ? new CalculationSnapshotProvider.SnapshotEligibility(
+                   false,"BLOCKED","Reporting snapshot provider is not configured",
+                   calculationSnapshotId,null,null,null)
+                   : snapshotProvider.get(calculationSnapshotId);
    Long creatorId=workflowService.verifiedActorId("Regulatory Reporting Analyst","REPORT_GENERATE",bank);
    Long requestId=b.containsKey("reportRequestId")?longValue(b,"reportRequestId"):null;
    if(requestId!=null)request(requestId.toString(),bank);
    RegulatoryReport r=new RegulatoryReport();r.setReportRequestId(requestId);r.setTemplateVersionId(templateVersionId);r.setBankId(bank);r.setReportingPeriod(LocalDate.parse(text(b,"reportingPeriod")));r.setGenerationStatus("BLOCKED");r.setApprovalStatus("PENDING");r.setSubmissionStatus("NOT_SUBMITTED");r.setReportVersion(1);r.setCreatedByUserId(creatorId);
-   r.setFileReference(null);r=reports.save(r);return Map.of("report",r,"generationStatus","BLOCKED","workflowStatus","NOT_STARTED","reason","Report generation requires a verified approved calculation snapshot, approved template content and a configured report renderer; no Reporting-to-Calculation contract or renderer is configured");
+   r.setFileReference(null);r=reports.save(r);return Map.of("report",r,"generationStatus",r.getGenerationStatus(),"workflowStatus","NOT_STARTED","reason",snapshotEligibility.reason()+"; approved report renderer and template content are still required");
   }
   if(path.endsWith("/regenerate")&&v.containsKey("reportId")){RegulatoryReport r=report(v.get("reportId"),bank);if(r.isArchived())throw new InvalidStateException("Archived report cannot be regenerated");throw new InvalidStateException("Report regeneration is blocked until verified upstream correction evidence and the approved calculation-to-report handoff are available");}
   if((path.endsWith("/approve")||path.endsWith("/reject"))&&v.containsKey("reportId"))throw new InvalidStateException("Direct report approval is disabled; use the assigned workflow stage");

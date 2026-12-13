@@ -3,6 +3,7 @@ package com.baseltrack.security;
 import com.baseltrack.util.HeaderConstants;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Mac;
@@ -23,13 +24,29 @@ import java.util.concurrent.ConcurrentHashMap;
 public class InternalRequestSigner {
     private static final long MAX_AGE_MS = 300_000L;
     private final SecretKey key;
+    private final Map<String, SecretKey> inboundKeys;
     private final Map<String, SecretKey> outboundKeys;
     private final ConcurrentHashMap<String, Long> replayCache = new ConcurrentHashMap<>();
 
     public InternalRequestSigner(
             @Value("${internal-signing.secret}") String secret,
             @Value("${calculation.internal-signing.reconciliation-secret:}") String reconciliationSecret) {
+        this(secret, reconciliationSecret, "");
+    }
+
+    @Autowired
+    public InternalRequestSigner(
+            @Value("${internal-signing.secret}") String secret,
+            @Value("${calculation.internal-signing.reconciliation-secret:}") String reconciliationSecret,
+            @Value("${reporting.calculation-signing-secret:}") String reportingCalculationSecret) {
         this.key = decode(secret, "Inbound internal signing secret");
+        java.util.HashMap<String, SecretKey> incoming = new java.util.HashMap<>();
+        incoming.put("api-gateway", this.key);
+        if (reportingCalculationSecret != null && !reportingCalculationSecret.isBlank()) {
+            incoming.put("reporting-service",
+                    decode(reportingCalculationSecret, "Reporting-to-Calculation signing secret"));
+        }
+        this.inboundKeys = Map.copyOf(incoming);
         this.outboundKeys = reconciliationSecret == null || reconciliationSecret.isBlank()
                 ? Map.of()
                 : Map.of("reconciliation-service", decode(
@@ -62,7 +79,11 @@ public class InternalRequestSigner {
             throw new IllegalArgumentException("Invalid internal nonce");
         }
 
-        String expected = sign(method, path, request.getQueryString(), target, caller, timestamp, nonce,
+        SecretKey callerKey = inboundKeys.get(caller);
+        if (callerKey == null) {
+            throw new IllegalArgumentException("Untrusted internal caller");
+        }
+        String expected = signWithKey(callerKey, method, path, request.getQueryString(), target, caller, timestamp, nonce,
                 value(request, HeaderConstants.USER_ID),
                 value(request, HeaderConstants.USERNAME),
                 value(request, HeaderConstants.ROLES),

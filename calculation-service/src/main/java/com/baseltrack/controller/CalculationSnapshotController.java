@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Positive;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import io.swagger.v3.oas.annotations.Hidden;
 
 @RestController
 public class CalculationSnapshotController {
@@ -31,6 +32,15 @@ public class CalculationSnapshotController {
     @GetMapping("/api/calculations/snapshot/{snapshotId}")
     @PreAuthorize("hasAuthority('CALCULATION_READ')")
     public ResponseEntity<ApiResponse<CalculationSnapshotFileResponse>> get(
+            @PathVariable @Positive Long snapshotId) {
+        return ResponseUtil.ok(ApiResponse.ok("Calculation snapshot metadata retrieved", null,
+                snapshots.get(snapshotId)));
+    }
+
+    @GetMapping("/internal/calculation-snapshots/{snapshotId}")
+    @Hidden
+    @org.springframework.security.access.prepost.PreAuthorize("hasAuthority('CALCULATION_READ')")
+    public ResponseEntity<ApiResponse<CalculationSnapshotFileResponse>> getInternal(
             @PathVariable @Positive Long snapshotId) {
         return ResponseUtil.ok(ApiResponse.ok("Calculation snapshot metadata retrieved", null,
                 snapshots.get(snapshotId)));

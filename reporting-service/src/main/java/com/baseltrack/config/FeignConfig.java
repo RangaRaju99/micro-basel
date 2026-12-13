@@ -13,15 +13,35 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.Instant;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 @Configuration
 public class FeignConfig {
     private final InternalRequestSigner signer;
     private final String serviceName;
+    private final byte[] reportingCalculationKey;
+    private final byte[] reportingIdentityKey;
 
-    public FeignConfig(InternalRequestSigner signer, @Value("${spring.application.name}") String serviceName) {
+    public FeignConfig(
+            InternalRequestSigner signer,
+            @Value("${spring.application.name}") String serviceName,
+            @Value("${reporting.calculation-signing-secret:}") String reportingCalculationSecret,
+            @Value("${reporting.identity-signing-secret:}") String reportingIdentitySecret) {
         this.signer = signer;
         this.serviceName = serviceName;
+        this.reportingCalculationKey = reportingCalculationSecret == null || reportingCalculationSecret.isBlank()
+                ? null : Base64.getDecoder().decode(reportingCalculationSecret);
+        this.reportingIdentityKey = reportingIdentitySecret == null || reportingIdentitySecret.isBlank()
+                ? null : Base64.getDecoder().decode(reportingIdentitySecret);
+        if (this.reportingCalculationKey != null && this.reportingCalculationKey.length < 32) {
+            throw new IllegalArgumentException("Reporting-to-Calculation signing secret must decode to at least 32 bytes");
+        }
+        if (this.reportingIdentityKey != null && this.reportingIdentityKey.length < 32) {
+            throw new IllegalArgumentException("Reporting-to-Identity signing secret must decode to at least 32 bytes");
+        }
     }
 
     @Bean
@@ -41,8 +61,20 @@ public class FeignConfig {
             String target = template.feignTarget().name();
             String timestamp = Long.toString(Instant.now().toEpochMilli());
             String nonce = UUID.randomUUID().toString();
-            String signature = signer.sign(template.method(), template.url(), template.queryLine(), target, serviceName,
-                    timestamp, nonce, userId, username, roles, permissions, bankIds, sessionId, correlationId);
+            String signature;
+            if ("calculation-service".equals(target) && reportingCalculationKey != null) {
+                signature = signWithKey(reportingCalculationKey, template.method(), template.url(),
+                        template.queryLine(), target, serviceName, timestamp, nonce, userId, username,
+                        roles, permissions, bankIds, sessionId, correlationId);
+            } else if ("identity-service".equals(target) && reportingIdentityKey != null) {
+                signature = signWithKey(reportingIdentityKey, template.method(), template.url(),
+                        template.queryLine(), target, serviceName, timestamp, nonce, userId, username,
+                        roles, permissions, bankIds, sessionId, correlationId);
+            } else {
+                signature = signer.sign(template.method(), template.url(), template.queryLine(),
+                        target, serviceName, timestamp, nonce, userId, username, roles, permissions,
+                        bankIds, sessionId, correlationId);
+            }
 
             removeUntrustedHeaders(template);
             template.header(HeaderConstants.USER_ID, userId);
@@ -58,6 +90,25 @@ public class FeignConfig {
             template.header(HeaderConstants.INTERNAL_NONCE, nonce);
             template.header(HeaderConstants.INTERNAL_SIGNATURE, signature);
         };
+    }
+
+    private String signWithKey(byte[] keyBytes, String... values) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(keyBytes, "HmacSHA256"));
+            for (String value : values) {
+                byte[] bytes = value == null ? new byte[0] : value.getBytes(StandardCharsets.UTF_8);
+                mac.update(intBytes(bytes.length));
+                mac.update(bytes);
+            }
+            return Base64.getEncoder().encodeToString(mac.doFinal());
+        } catch (Exception exception) {
+            throw new IllegalStateException("Reporting-to-Calculation signature unavailable", exception);
+        }
+    }
+
+    private static byte[] intBytes(int value) {
+        return new byte[]{(byte)(value >>> 24),(byte)(value >>> 16),(byte)(value >>> 8),(byte)value};
     }
 
     private static GatewayPrincipal principal() {

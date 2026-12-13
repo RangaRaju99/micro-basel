@@ -33,4 +33,52 @@ class IngestionServiceImplTest {
  @Test void archiveRejectsActiveProcessing(){DataSubmission d=new DataSubmission();d.setId(5L);d.setBankId(1L);d.setProcessingStatus("RETRYING");when(submissions.findById(5L)).thenReturn(Optional.of(d));assertThrows(InvalidStateException.class,()->service.archive(5L,"archive",List.of(1L),"trace")); }
  @Test void bulkUploadRejectsAggregateTooLarge(){MockMultipartFile f=new MockMultipartFile("file","a.csv","text/csv",new byte[60*1024*1024]);assertThrows(InvalidRequestException.class,()->service.bulkUpload(new BulkUploadRequest(1L,1L,LocalDate.now(),null,null),List.of(f,f),List.of(1L),"trace")); }
  @Test void bulkUploadReportsPerFileFailuresWithoutExposingExceptionMessages(){when(sources.findById(1L)).thenReturn(Optional.empty());MockMultipartFile file=new MockMultipartFile("file","private-name.csv","text/csv","a,b\n1,2".getBytes());BulkUploadResponse response=service.bulkUpload(new BulkUploadRequest(1L,1L,LocalDate.now(),null,null),List.of(file),List.of(1L),"trace");assertEquals(0,response.acceptedCount());assertEquals(1,response.failedCount());assertEquals("private-name.csv",response.failures().get(0).fileName());assertEquals("ResourceNotFoundException",response.failures().get(0).errorCode());}
+ @Test void sourceUpdatePersistsChangedFields(){
+  SourceSystem source=new SourceSystem();source.setId(2L);source.setStatus("ACTIVE");
+  when(sources.findById(2L)).thenReturn(Optional.of(source));
+  when(sources.save(any(SourceSystem.class))).thenAnswer(i->i.getArgument(0));
+  var response=service.updateSource(2L,new SourceSystemUpdateRequest("Updated","API","desc","ACTIVE"),List.of(1L),"trace");
+  assertEquals("Updated",response.name());
+ }
+ @Test void deleteSourceRejectsMappedFeeds(){
+  SourceSystem source=new SourceSystem();source.setId(3L);
+  when(sources.findById(3L)).thenReturn(Optional.of(source));
+  DataFeed feed=new DataFeed();feed.setId(30L);feed.setSourceSystemId(3L);
+  when(feeds.findBySourceSystemId(3L)).thenReturn(List.of(feed));
+  assertThrows(InvalidStateException.class,()->service.deleteSource(3L,List.of(1L),"trace"));
+  verify(sources,never()).delete(source);
+ }
+ @Test void deleteFeedRejectsExistingSubmission(){
+  DataFeed feed=new DataFeed();feed.setId(4L);
+  when(feeds.findById(4L)).thenReturn(Optional.of(feed));
+  DataSubmission submission=new DataSubmission();submission.setId(40L);submission.setDataFeedId(4L);
+  when(submissions.findAll()).thenReturn(List.of(submission));
+  assertThrows(InvalidStateException.class,()->service.deleteFeed(4L,List.of(1L),"trace"));
+ }
+ @Test void schedulePauseAndResumePreserveState(){
+  IngestionSchedule paused=new IngestionSchedule();paused.setId(5L);paused.setStatus("PAUSED");
+  when(schedules.findById(5L)).thenReturn(Optional.of(paused));
+  when(schedules.save(any())).thenAnswer(i->i.getArgument(0));
+  var resumed=service.resumeSchedule(5L,List.of(1L),"trace");
+  assertEquals("ACTIVE",resumed.status());
+ }
+ @Test void validationRejectsUnscannedSubmission(){
+  DataSubmission d=new DataSubmission();d.setId(6L);d.setBankId(1L);d.setMalwareScanStatus("UNVERIFIED");
+  when(submissions.findById(6L)).thenReturn(Optional.of(d));
+  assertThrows(InvalidStateException.class,()->service.validateSubmission(6L,new ValidateSubmissionRequest("STRUCTURAL"),List.of(1L),"trace"));
+ }
+ @Test void submissionCannotBeSubmittedBeforeValidation(){
+  DataSubmission d=new DataSubmission();d.setId(7L);d.setBankId(1L);d.setValidationStatus("PENDING");d.setMalwareScanStatus("UNVERIFIED");
+  when(submissions.findById(7L)).thenReturn(Optional.of(d));
+  assertThrows(InvalidStateException.class,()->service.submitDq(7L,"remarks",List.of(1L),"trace"));
+ }
+ @Test void reprocessRejectsBlankReason(){
+  assertThrows(InvalidRequestException.class,()->service.reprocess(8L," ",List.of(1L),"trace"));
+ }
+ @Test void reprocessRejectsMissingStoredFile(){
+  DataSubmission d=new DataSubmission();d.setId(8L);d.setBankId(1L);d.setStorageReference("missing.csv");
+  d.setProcessingStatus("PENDING");
+  when(submissions.findById(8L)).thenReturn(Optional.of(d));
+  assertThrows(InvalidStateException.class,()->service.reprocess(8L,"retry",List.of(1L),"trace"));
+ }
 }

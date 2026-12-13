@@ -1,5 +1,16 @@
 # Implementation Status
 
+## Backend completion update — 2026-12-13
+
+- Fresh `mvn test` baseline: 2,449 tests, 0 failures, 0 errors, 0 skips.
+- Fresh weighted coverage: 46.18% lines, 29.20% branches, 36.57% instructions.
+- Added internal typed employee eligibility provider in Identity.
+- Added target-caller HMAC support for Reporting and Notification calls to Identity.
+- Added typed Reporting-to-Calculation snapshot provider and hidden Calculation snapshot contract.
+- Added hidden typed Notification event receiver with duplicate event protection.
+- Public Notification send remains denied; external delivery remains not configured.
+- Database test database authorization, actual financial policies and external providers remain blockers.
+
 ## Phase 1
 
 Status: complete.
