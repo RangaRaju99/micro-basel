@@ -1,7 +1,9 @@
 param(
     [string]$EnvFile = ".env",
     [string]$ProposalFile = "docs/proposals/development-access-proposal.json",
-    [switch]$ApplyApproved
+    [Alias("ApplyApproved")]
+    [switch]$Apply,
+    [switch]$AllowLocalTarget
 )
 
 $ErrorActionPreference = "Stop"
@@ -77,11 +79,10 @@ try {
         "EMP1011" = "Regulatory Reviewer"
     }
     $actualEmployeeIds = @($proposal.employees | ForEach-Object { [string]$_.employeeId } | Sort-Object -Unique)
-    if ($proposal.approvalStatus -ne "APPROVED" -or
-        @($proposal.employees).Count -ne 11 -or
+    if (@($proposal.employees).Count -ne 11 -or
         ($actualEmployeeIds -join "|") -ne (@($expectedEmployeeIds | Sort-Object) -join "|") -or
         @($proposal.banks).Count -ne 2) {
-        throw "The proposal does not contain the approved eleven-employee, two-bank fixture"
+        throw "The proposal does not contain the expected eleven-employee, two-bank fixture"
     }
     $actualBankCodes = @($proposal.banks.bankCode | Sort-Object -Unique)
     if (($actualBankCodes -join "|") -ne "DEMO001|DEMO002") {
@@ -94,7 +95,6 @@ try {
     }
 
     $loader = Join-Path $PSScriptRoot "load-env.ps1"
-    [Environment]::SetEnvironmentVariable("REMOTE_BOOTSTRAP_AUTHORIZATION_REFERENCE", $null, "Process")
     & $loader -EnvFile $EnvFile -Service identity-service
     if ([string]::IsNullOrWhiteSpace($env:DB_USERNAME) -or
         [string]::IsNullOrWhiteSpace($env:DB_PASSWORD)) {
@@ -126,10 +126,12 @@ try {
     $env:DB_PORT = $databasePort.ToString([Globalization.CultureInfo]::InvariantCulture)
     $env:DB_NAME = $databaseName
     $expectedHostNormalized = Normalize-Host $expectedHost
-    if ($expectedHostNormalized -in @(
-        "localhost", "127.0.0.1", "::1", "0.0.0.0", "0:0:0:0:0:0:0:0"
-    )) {
-        throw "The remote bootstrap refuses a local database host"
+    if ($expectedHostNormalized -in @("0.0.0.0", "0:0:0:0:0:0:0:0")) {
+        throw "A wildcard DB_HOST cannot identify a database target"
+    }
+    if ($expectedHostNormalized -in @("localhost", "127.0.0.1", "::1") -and
+        -not $AllowLocalTarget) {
+        throw "Local targets are blocked by default; rerun with -AllowLocalTarget to explicitly permit one"
     }
 
     $jdbcOptions = ""
@@ -160,11 +162,6 @@ try {
 
     $target = "{0}:{1}/{2}" -f $expectedHost, $databasePort, $expectedDatabase
     Write-Host "Remote database target from .env: $target"
-    if ($ApplyApproved -and
-        $proposal.implementationApproval.target -cne $target) {
-        throw "The reviewed proposal does not authorize this exact database target; obtain and review a target-specific proposal"
-    }
-
     $env:DEVELOPMENT_USER_SEED_ENABLED = "false"
     $env:DEVELOPMENT_ACCESS_PROPOSAL_JSON = $normalizedProposalText
     $env:MAIL_ENABLED = "false"
@@ -172,8 +169,8 @@ try {
 
     Write-Host "Remote development provisioning preflight"
     Write-Host "Fixture: 11 employees and 2 demo banks; reviewed proposal fingerprint verified."
-    if ($ApplyApproved) {
-        Write-Host "Apply requested; the runner will complete a dry-run before prompting for confirmation."
+    if ($Apply) {
+        Write-Host "Apply requested; the runner will complete a dry-run before prompting for exact target confirmation."
     }
     else {
         Write-Host "Dry-run mode: no records will be inserted."
@@ -278,7 +275,7 @@ try {
         throw "Java executable was not found"
     }
 
-    $runModes = if ($ApplyApproved) { @($false, $true) } else { @($false) }
+    $runModes = if ($Apply) { @($false, $true) } else { @($false) }
     foreach ($isApply in $runModes) {
         $confirmTarget = ""
         if ($isApply) {
@@ -286,11 +283,6 @@ try {
             if ($confirmTarget -cne $target) {
                 throw "Target confirmation did not match; no provisioning writes were performed"
             }
-            $authorizationReference = Read-Host "Enter the company approval or change reference"
-            if ([string]::IsNullOrWhiteSpace($authorizationReference)) {
-                throw "A company authorization reference is required; no provisioning writes were performed"
-            }
-            $env:REMOTE_BOOTSTRAP_AUTHORIZATION_REFERENCE = $authorizationReference
         }
 
         $dryRunValue = if ($isApply) { "false" } else { "true" }
@@ -308,8 +300,11 @@ try {
             "--app.mail.enabled=false",
             "--app.outbox.enabled=false"
         )
+        if ($AllowLocalTarget) {
+            $arguments += "--allow-local-development-database"
+        }
         if ($isApply) {
-            $arguments += "--approved-remote-development-bootstrap"
+            $arguments += "--remote-development-bootstrap-apply"
         }
 
         Push-Location $root

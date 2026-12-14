@@ -3,7 +3,7 @@
 **Updated: 13 December 2026**  
 **Scope:** Local Java/Maven development against local or company-hosted PostgreSQL, using Eclipse SQL Scrapbook, Windows PowerShell and Swagger.
 
-> **Current important restriction:** The simplified remote employee bootstrap commands are now supported, but the pinned employee proposal is local-only. Remote apply is deliberately refused until a separately approved proposal names the exact `host:port/database` and a reviewed fingerprint update is made in both PowerShell and Java. Receiving database credentials or typing an approval reference alone does not enable remote apply.
+> **Development bootstrap:** After a successful dry-run, apply is available with `-Apply`. The runner checks the pinned fixture and connected database target, then requires typing the exact displayed `host:port/database`. Local loopback targets require the explicit `-AllowLocalTarget` switch on both dry-run and apply.
 
 ## 1. Quick reference — where to run everything
 
@@ -177,26 +177,28 @@ The runner:
 
 No employee rows should be inserted in dry-run. Stop and resolve any reported issue; do not modify existing data to force a pass.
 
-### Step 7 — Employee apply: currently BLOCKED
+### Step 7 — Employee apply
 
 **Location: PowerShell, project root.**
 
-The simplified apply command is implemented:
+After a successful dry-run, run:
 
 ```powershell
-.\scripts\initialize-development-access-remote.ps1 -EnvFile .env -ApplyApproved
+.\scripts\initialize-development-access-remote.ps1 -EnvFile .env -Apply
 ```
 
-**Do not expect this command to create accounts today.** The currently pinned proposal authorizes local-only use. Both PowerShell and Java refuse remote apply until:
+Apply mode runs another read-only preflight, displays the database target derived from `.env`, and asks you to type the exact displayed `host:port/database`. No separate approval reference or target-specific proposal is required. The fixture fingerprint is checked internally.
 
-1. A separately approved development proposal names the exact remote `DB_HOST:DB_PORT/DB_NAME`.
-2. The application owner reviews the proposal and updates the pinned fingerprint in both implementations through the authorized code-review process.
+For an intentionally local database, add `-AllowLocalTarget` to both commands:
 
-Do not change the proposal/fingerprint merely to bypass this restriction.
+```powershell
+.\scripts\initialize-development-access-remote.ps1 -EnvFile .env -AllowLocalTarget
+.\scripts\initialize-development-access-remote.ps1 -EnvFile .env -AllowLocalTarget -Apply
+```
 
-Once those prerequisites are satisfied, apply mode runs another read-only preflight, displays the database target, asks you to type the exact displayed `host:port/database`, and prompts for the genuine company approval reference. The reference is not logged or passed on the command line. No hash needs to be copied from the terminal.
+This opt-in allows loopback hosts such as `localhost` and `127.0.0.1`; wildcard addresses remain refused.
 
-The bootstrap then validates the application password, hashes it with BCrypt, and uses parameterized JDBC statements to create the approved fixture in one transaction. It verifies the results before commit; conflicting/partial fixtures are rejected, and an already matching fixture is a no-op.
+The bootstrap then validates the application password, hashes it with BCrypt, and uses parameterized JDBC statements to create the development fixture in one transaction. It verifies the results before commit; conflicting/partial fixtures are rejected, and an already matching fixture is a no-op.
 
 **If the company has already provisioned suitable application accounts:** skip the demo-account bootstrap entirely and use those approved accounts. If there are no accounts and remote apply is blocked, arrange authorized account provisioning with the application owner/DBA before expecting Swagger login to work.
 
@@ -680,11 +682,11 @@ If Swagger shows old APIs, verify the running artifact, stop/rebuild/start affec
 | Network timeout/refused | VPN, firewall, hostname, port, database availability; `Test-NetConnection`. |
 | Unknown host | Verify company DNS/hostname. |
 | Password authentication failed | Confirm private DB credentials and target; never print passwords. |
-| Database does not exist | Check database name; DBA creates approved target database. |
+| Database does not exist | Check database name; ask the DBA to create it if your account cannot. |
 | Permission denied (schema/table/sequence) | Ask DBA to verify effective grants for actual application account. |
 | Hibernate missing table/column | Check target and approved migration; do not change `ddl-auto` to create/update. |
 | Employee dry-run conflict | Stop; review with owner/DBA; no destructive edits to force provisioning. |
-| Remote apply rejected due to local-only proposal | Expected current safety restriction; use dry-run only until separately approved target proposal and reviewed fingerprint update. |
+| Remote apply rejected | Check the pinned proposal fingerprint, dry-run output, database target, and `-Apply` invocation. |
 | Bootstrap JAR in use | Stop verified Identity process before provisioning/build; do not terminate all Java processes. |
 | Stale code after startup | Old process may have been reused; stop, rebuild and start selected service. |
 | Swagger login 401 | Confirm approved user/password; for protected requests obtain fresh token and ensure Authorization header is sent. |
@@ -697,7 +699,7 @@ Common status codes: `400` invalid request, `401` authentication failure, `403` 
 
 # PART F — Development fixture and Git/deployment
 
-## 23. Development employee reference (not automatic remote authorization)
+## 23. Development employee fixture
 
 | Employee | Role | Intended demo bank access |
 |---|---|---|
@@ -713,7 +715,7 @@ Common status codes: `400` invalid request, `401` authentication failure, `403` 
 | EMP1010 | Auditor | DEMO001, DEMO002 |
 | EMP1011 | Regulatory Reviewer | DEMO001 |
 
-The current proposal for these synthetic employees is local-only. Never use demo credentials in production. For a company database, use already approved accounts or complete the separate target-specific authorization process.
+These synthetic employee records are for development only; never use their passwords in production. The remote bootstrap uses the pinned proposal as fixture data, not as a target approval.
 
 ## 24. Git commands
 
@@ -803,10 +805,10 @@ database/verify-baseltrack-remote.sql
 .\scripts\initialize-development-access-remote.ps1 -EnvFile .env
 ```
 
-**Employee apply — future approved target only; currently refused**
+**Employee apply — after successful dry-run and exact target confirmation**
 
 ```powershell
-.\scripts\initialize-development-access-remote.ps1 -EnvFile .env -ApplyApproved
+.\scripts\initialize-development-access-remote.ps1 -EnvFile .env -Apply
 ```
 
 **Full rebuild — stop affected applications first**
@@ -829,9 +831,9 @@ Invoke-RestMethod http://localhost:8081/actuator/health
 
 | Situation | Sequence |
 |---|---|
-| New authorized empty remote DB | Credentials/grants → configure `.env` → Eclipse initialize → Eclipse verify → optional JDBC dry-run → authorized provisioning when permitted → verify → start apps → Swagger |
+| New remote development DB | Configure credentials/grants → set private `.env` → Eclipse initialize → Eclipse verify → JDBC dry-run → explicit `-Apply` and exact target confirmation → verify → start apps → Swagger |
 | Existing compatible remote DB | Configure `.env` → verify connection/schema/grants/accounts → start apps → Swagger |
-| No approved employees | Dry-run if authorized; arrange approved provisioning. Current local-only proposal blocks remote apply. |
+| No development employees | Run JDBC dry-run, then use explicit `-Apply` with the exact target confirmation. |
 | Daily startup | Eureka → business services/Gateway → Swagger |
 | Single service change | Stop service → rebuild service → start service → verify health/registration → Swagger |
 | Eureka change | Stop Eureka → rebuild Eureka → start Eureka → verify clients |

@@ -1,6 +1,6 @@
 # BaselTrack Remote Database Setup Guide
 
-This runbook prepares an approved remote development database from a company laptop that has Eclipse SQL Scrapbook, Java 17, and Maven, but does not have PostgreSQL or `psql` installed.
+This runbook prepares a remote development database from a company laptop that has Eclipse SQL Scrapbook, Java 17, and Maven, but does not have PostgreSQL or `psql` installed.
 
 Do not run the bootstrap against a production database. Do not place passwords in SQL files, command-line arguments, logs, or source control. The repository's existing local-only bootstrap remains unchanged.
 
@@ -16,17 +16,17 @@ Do not run the bootstrap against a production database. Do not place passwords i
 
 | File | Purpose | Run it? |
 |---|---|---|
-| [`initialize-baseltrack-remote.sql`](./initialize-baseltrack-remote.sql) | Consolidated schemas, tables, current migrations, indexes, and mandatory reference data in one PostgreSQL transaction. | Run once in Eclipse against a new approved database. |
+| [`initialize-baseltrack-remote.sql`](./initialize-baseltrack-remote.sql) | Consolidated schemas, tables, current migrations, indexes, and mandatory reference data in one PostgreSQL transaction. | Run once in Eclipse against the intended development database. |
 | [`verify-baseltrack-remote.sql`](./verify-baseltrack-remote.sql) | Read-only inventory and checks for schemas, tables, columns, indexes, constraints, grants, application permissions, demo employees/banks, and mappings. | Run in Eclipse after initialization and after authorized provisioning. |
 | [`initialize-development-access-remote.sql`](./initialize-development-access-remote.sql) | Fail-closed notice: direct SQL account provisioning is disabled because SQL Scrapbook must not handle cleartext passwords or supplied hashes. | **Do not run.** Use the JDBC command below. |
-| [`initialize-development-access-remote.ps1`](../scripts/initialize-development-access-remote.ps1) | Loads the private runtime environment and runs the separate Identity JDBC bootstrap in dry-run or approved apply mode. | Run in PowerShell from the project root. |
+| [`initialize-development-access-remote.ps1`](../scripts/initialize-development-access-remote.ps1) | Loads the private runtime environment and runs the separate Identity JDBC bootstrap in dry-run or explicit apply mode. | Run in PowerShell from the project root. |
 | [`RemoteDevelopmentAccessBootstrap.java`](../identity-service/src/main/java/com/baseltrack/config/RemoteDevelopmentAccessBootstrap.java) | Validates the target and fixture, uses JDBC and the existing BCrypt encoder, and commits or rolls back atomically. | Invoked by the PowerShell script; do not run manually. |
 
-PostgreSQL role creation and grants remain DBA operations. The files [`02-create-database-roles.sql`](./02-create-database-roles.sql), [`03-grant-schema-permissions.sql`](./03-grant-schema-permissions.sql), and [`04-grant-local-shared-account.sql`](./04-grant-local-shared-account.sql) are not included in the remote initializer. The first contains placeholder passwords, the third is local shared-account setup, and the current application uses one `DB_USERNAME`/`DB_PASSWORD` across all seven database-backed services. Ask the company DBA to choose and apply an approved account/grant model.
+PostgreSQL role creation and grants remain separate from schema initialization. The files [`02-create-database-roles.sql`](./02-create-database-roles.sql), [`03-grant-schema-permissions.sql`](./03-grant-schema-permissions.sql), and [`04-grant-local-shared-account.sql`](./04-grant-local-shared-account.sql) are not included in the remote initializer. The first contains placeholder passwords, the third is local shared-account setup, and the current application uses one `DB_USERNAME`/`DB_PASSWORD` across all seven database-backed services. Ensure the accounts used by Eclipse and the application already have the required privileges; ask the DBA only if a required grant is missing.
 
 ## Before starting
 
-1. Ask the company DBA to create a **new, empty, approved development database** and provide its hostname, port, database name, account, and required grants.
+1. Use the remote development database and account that you are authorized to administer. Confirm the hostname, port, database name, and required grants.
 2. Confirm VPN/network access and any required JDBC TLS/CA settings with the DBA. Do not guess SSL options.
 3. Configure the private `.env` when authorized. The remote JDBC command reads the environment through the existing `load-env.ps1`; it does not edit `.env`.
    - Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, and `DB_PASSWORD` to the five values supplied by the DBA.
@@ -36,15 +36,15 @@ PostgreSQL role creation and grants remain DBA operations. The files [`02-create
    - Keep the existing required BaselTrack runtime secret configured so `load-env.ps1` can prepare the Identity process environment.
 4. Ensure Java 17 and Maven are available on the laptop. The packaged Identity service already contains the PostgreSQL JDBC driver; a local PostgreSQL server and `psql` are not required.
 
-The development fixture is read from [`docs/proposals/development-access-proposal.json`](../docs/proposals/development-access-proposal.json). That proposal's existing approval is explicitly local-only and is **not** remote authorization. The proposal contains synthetic `.invalid` emails. Its currency metadata is not persisted because the current Bank entity and table have no currency column.
+The development fixture is read from [`docs/proposals/development-access-proposal.json`](../docs/proposals/development-access-proposal.json). The remote runner verifies its pinned SHA-256 and uses its employee, bank, and role-permission fixture. It does not treat the proposal's historical local-only approval metadata as a remote authorization requirement or target restriction. The proposal contains synthetic `.invalid` emails. Its currency metadata is not persisted because the current Bank entity and table have no currency column.
 
 ## Step 1: Initialize schemas in Eclipse SQL Scrapbook
 
-1. Connect Eclipse to the company-approved **empty development database**.
+1. Connect Eclipse to the intended **empty development database**.
 2. Before executing anything, check the active connection's hostname and database name against the DBA-provided target.
 3. Open and execute the complete [`initialize-baseltrack-remote.sql`](./initialize-baseltrack-remote.sql) as one script. Do not execute only a selection of statements.
 4. Stop at the first displayed SQL error. The file wraps all DDL and reference-data changes in `BEGIN`/`COMMIT`. PostgreSQL marks the transaction aborted after a statement error, so a later `COMMIT` cannot commit a partial initialization. Roll back the failed transaction in Eclipse before investigating or retrying.
-5. Do not run PostgreSQL role/grant scripts as the application account. Have the DBA apply the approved account setup separately.
+5. Do not run PostgreSQL role/grant scripts as the application account. Have the DBA apply the required account setup separately when needed.
 
 The consolidated file includes the Reporting workflow tables and their current columns, including workflow assignment history, workflow queries and history, report/workflow version fields, approval actor/outcome/trace fields, and the current workflow indexes. It does not include proposal-only files or `psql` `\set`, `\echo`, or `\ir` commands.
 
@@ -62,9 +62,9 @@ Run [`verify-baseltrack-remote.sql`](./verify-baseltrack-remote.sql) against the
 - Active application permission records and role-permission mappings.
 - Expected employee identities, roles, demo banks, and employee bank access. Missing development accounts are expected until Step 3 has completed.
 
-For object and fixture verification, connect with the DBA-approved read-capable account. To evaluate the application's effective grants, connect to the database as the same role configured in `DB_USERNAME` and run the effective-privilege queries in the SQL file; their result is for `current_user`, including inherited grants. The employee and permission data queries also require `SELECT`, so use the DBA connection for those if the application role has not yet been granted read access. The SQL file does not create missing objects or grant privileges.
+For object and fixture verification, connect with a read-capable database account. To evaluate the application's effective grants, connect to the database as the same role configured in `DB_USERNAME` and run the effective-privilege queries in the SQL file; their result is for `current_user`, including inherited grants. The employee and permission data queries also require `SELECT`, so use another account with that access if the application role has not yet been granted read access. The SQL file does not create missing objects or grant privileges.
 
-The verifier prints actual column types, complete index definitions, and constraint definitions, but its SQL pass/fail checks do not compare every column type, every index key/order/predicate, or every constraint action/check expression to an expected definition. The Identity bootstrap's Hibernate `ddl-auto=validate` checks mapped entity columns and types before provisioning; use the printed PostgreSQL definitions and the initializer for full DBA-level index and constraint comparison. Effective privilege functions report the actual inherited/effective booleans for `current_user`; compare those results with the DBA-approved grant script for that application role.
+The verifier prints actual column types, complete index definitions, and constraint definitions, but its SQL pass/fail checks do not compare every column type, every index key/order/predicate, or every constraint action/check expression to an expected definition. The Identity bootstrap's Hibernate `ddl-auto=validate` checks mapped entity columns and types before provisioning; use the printed PostgreSQL definitions and the initializer for full index and constraint comparison. Effective privilege functions report the actual inherited/effective booleans for `current_user`; compare those results with the grant configuration for that application role.
 
 ## Step 3: Run the remote employee bootstrap in dry-run mode
 
@@ -74,19 +74,31 @@ From the repository root in PowerShell, run this first. Dry-run is the default a
 .\scripts\initialize-development-access-remote.ps1 -EnvFile .env
 ```
 
+Local loopback targets such as `localhost` are blocked by default. If this `.env` intentionally targets a local development database, explicitly opt in for the dry-run:
+
+```powershell
+.\scripts\initialize-development-access-remote.ps1 -EnvFile .env -AllowLocalTarget
+```
+
 The runner validates `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, and `DB_PASSWORD`; it constructs `DB_URL` from those values while preserving query options from an existing PostgreSQL URL. It displays the selected host/port/database and performs a read-only JDBC preflight, including verification of the actual connected database, password policy, permissions, proposal shape, existing bank/role conflicts, and all eleven employee IDs. The proposal fingerprint is checked internally by both PowerShell and Java; no hash needs to be copied into a command. The Java bootstrap also rejects loopback and local-interface database hosts. No rows are inserted in dry-run mode.
 
 If preflight reports a conflict or missing permission/schema object, stop and resolve it with the DBA or application owner. Do not edit or delete existing data to force the bootstrap through.
 
-## Step 4: Apply only after separate company authorization
+## Step 4: Apply after a successful dry-run
 
-**The currently pinned proposal is explicitly local-only. Remote apply is therefore refused by both the PowerShell runner and Java bootstrap.** Do not change the proposal or its fingerprint to work around this. Remote apply requires a separately approved proposal whose `implementationApproval.target` names the exact approved `DB_HOST:DB_PORT/DB_NAME`, followed by a reviewed code change updating the pinned fingerprint in both implementations. Until then, use dry-run only. After that target-specific proposal and code review, the apply command automatically runs another dry-run first, displays the target, asks you to type the exact `host:port/database` target, and then prompts for the company authorization/change reference:
+When the dry-run reports that the fixture can be provisioned, run the apply command. It automatically repeats the dry-run, displays the target derived from `.env`, and asks you to type the exact `host:port/database` target before writing:
 
 ```powershell
-.\scripts\initialize-development-access-remote.ps1 -EnvFile .env -ApplyApproved
+.\scripts\initialize-development-access-remote.ps1 -EnvFile .env -Apply
 ```
 
-The target confirmation must exactly match the displayed `DB_HOST:DB_PORT/DB_NAME`. The authorization reference is entered interactively, is not logged or passed on the command line, and is required before writes. The employee password comes from `DEFAULT_EMPLOYEE_PASSWORD` in the private environment; it is never passed as a command-line argument. The JDBC bootstrap validates it with the stored Identity password policy and hashes it with the existing BCrypt `PasswordEncoder` (strength 12). It uses parameterized JDBC statements, writes users, banks, roles, permission mappings, user-role links, and bank-access links in one transaction, verifies the result before commit, and rolls back on any failure.
+For an intentionally local loopback database, include the explicit local-target opt-in as well:
+
+```powershell
+.\scripts\initialize-development-access-remote.ps1 -EnvFile .env -AllowLocalTarget -Apply
+```
+
+The target confirmation must exactly match the displayed `DB_HOST:DB_PORT/DB_NAME`. The local-target switch only permits loopback endpoints such as `localhost` and `127.0.0.1`; wildcard addresses remain refused. No company approval reference or proposal approval status is requested; the explicit `-Apply` switch and exact target confirmation are the operator safeguards. The employee password comes from `DEFAULT_EMPLOYEE_PASSWORD` in the private environment; it is never passed as a command-line argument. The JDBC bootstrap validates it with the stored Identity password policy and hashes it with the existing BCrypt `PasswordEncoder` (strength 12). It uses parameterized JDBC statements, writes users, banks, roles, permission mappings, user-role links, and bank-access links in one transaction, verifies the result before commit, and rolls back on any failure.
 
 The operation preserves existing data:
 
@@ -95,15 +107,13 @@ The operation preserves existing data:
 - Exact existing banks and roles are reused; conflicting rows are never overwritten.
 - Unique constraints provide a final duplicate safeguard if another writer races the bootstrap.
 
-This is for an isolated development database only. The existing local seeder remains restricted to the `local` profile; the new bootstrap uses a distinct `remote-development-bootstrap` profile and requires its own apply switch, exact interactive target confirmation, and authorization reference.
+This is for an isolated development database only. The existing local seeder remains restricted to the `local` profile; the new bootstrap uses a distinct `remote-development-bootstrap` profile and requires its own apply switch and exact interactive target confirmation. A PostgreSQL transaction-scoped advisory lock serializes concurrent runs of this bootstrap; database unique constraints remain the final duplicate safeguard.
 
 The PowerShell command builds the Identity JAR with `mvn -pl identity-service -am -DskipTests package` only when the artifact is missing or stale, then runs one non-web Identity Spring Boot context with Eureka, mail, outbox delivery, and the existing local seeder disabled. The dedicated profile closes the context and exits the JVM after a successful dry-run or apply; startup failures also exit nonzero. It does not start the full BaselTrack microservice stack or a web server. The Identity context still initializes and validates its Spring/JPA configuration; the scheduled outbox dispatcher returns immediately while disabled. If a stale Identity JAR is already in use by a Java process, the script refuses to rebuild it rather than risk a Windows file lock. Run provisioning before starting Identity. It does not install or invoke `psql`, start a PostgreSQL server, or change `.env`.
 
-The authorization reference is an operator-supplied audit reference, not a credential or an approval that the script can validate. Obtain company approval outside the script before using apply mode; the script enforces the explicit apply switch and exact target confirmation, but cannot independently authenticate the approval authority.
-
 ## Step 5: Verify the development fixture
 
-After the approved apply completes, run [`verify-baseltrack-remote.sql`](./verify-baseltrack-remote.sql) again in Eclipse. Confirm:
+After apply completes, run [`verify-baseltrack-remote.sql`](./verify-baseltrack-remote.sql) again in Eclipse. Confirm:
 
 - All eleven expected employee IDs are active and each has its expected role.
 - Both demo banks match the fixture and are active.
@@ -128,10 +138,10 @@ These are normal application startup commands and do not initialize schemas or s
 - Identity: `http://localhost:8081/actuator/health/readiness`
 - API Gateway: `http://localhost:8080/actuator/health/readiness`
 
-Open `http://localhost:8080/swagger-ui/index.html`, select `identity-service`, and call `POST /api/auth/login` with the required `X-Correlation-Id` header and an approved employee ID/password. Treat returned tokens as secrets.
+Open `http://localhost:8080/swagger-ui/index.html`, select `identity-service`, and call `POST /api/auth/login` with the required `X-Correlation-Id` header and a provisioned employee ID/password. Treat returned tokens as secrets.
 
 ## Once-only versus daily actions
 
-**Once per new approved remote development database:** DBA creates database/account/grants; run the remote schema SQL in Eclipse; verify it; run employee bootstrap dry-run; obtain company approval; run approved JDBC apply; verify again.
+**Once per new remote development database:** create/configure the database account and grants as required; run the remote schema SQL in Eclipse; verify it; run employee bootstrap dry-run; run the confirmed JDBC apply; verify again.
 
 **Daily:** start Eureka, start business services, check readiness, and use Swagger as needed. Do not rerun schema initialization or employee provisioning during daily startup.

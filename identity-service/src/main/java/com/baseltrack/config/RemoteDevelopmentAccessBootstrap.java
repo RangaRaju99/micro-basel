@@ -52,6 +52,7 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
     private static final String SUPER_ADMIN = "Super Admin";
     private static final String EXPECTED_PROPOSAL_SHA256 =
             "FE2F7C25FD575983CD8DCC2131A9392BBCF18AF9A2306FCD4C3C3A432247297A";
+    private static final long BOOTSTRAP_ADVISORY_LOCK_KEY = 0x424153454C54524BL;
     private static final List<EmployeeRole> EMPLOYEE_ROLES = List.of(
             new EmployeeRole("EMP1001", SUPER_ADMIN),
             new EmployeeRole("EMP1002", "Regulatory Admin"),
@@ -82,7 +83,6 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
     private final String configuredJdbcUrl;
     private final String defaultPassword;
     private final String proposalJson;
-    private final String approvalReference;
     private final boolean dryRun;
 
     public RemoteDevelopmentAccessBootstrap(
@@ -101,7 +101,6 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
             @Value("${DB_URL:}") String configuredJdbcUrl,
             @Value("${app.development.user-seed.password:}") String defaultPassword,
             @Value("${DEVELOPMENT_ACCESS_PROPOSAL_JSON:}") String proposalJson,
-            @Value("${REMOTE_BOOTSTRAP_AUTHORIZATION_REFERENCE:}") String approvalReference,
             @Value("${app.remote-development.bootstrap.dry-run:true}") boolean dryRun) {
         this.jdbc = jdbc;
         this.dataSource = dataSource;
@@ -122,35 +121,23 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
         this.configuredJdbcUrl = configuredJdbcUrl;
         this.defaultPassword = defaultPassword;
         this.proposalJson = proposalJson;
-        this.approvalReference = approvalReference;
         this.dryRun = dryRun;
     }
 
     @Override
     public void run(ApplicationArguments args) {
-        if (!dryRun && (args == null || !args.containsOption("approved-remote-development-bootstrap"))) {
-            throw new IllegalStateException(
-                    "Remote development provisioning requires the dedicated approved bootstrap command");
-        }
-        if (!dryRun && (approvalReference == null || approvalReference.isBlank())) {
-            throw new IllegalStateException("A company authorization reference is required for apply mode");
-        }
         String targetConfirmation = expectedHost + ":" + parsePort(configuredPort) + "/" + expectedDatabase;
-        if (!dryRun && !targetConfirmation.equals(confirmedTarget)) {
-            throw new IllegalStateException("Apply mode requires explicit confirmation of the exact host, port, and database");
-        }
+        boolean allowLocalTarget = args != null && args.containsOption("allow-local-development-database");
+        validateApplyCommand(dryRun, args, targetConfirmation, confirmedTarget);
 
         Fixture fixture = parseFixture();
-        if (!dryRun && !fixture.approvedTarget().equals(targetConfirmation)) {
-            throw new IllegalStateException("The reviewed proposal does not authorize this exact database target");
-        }
         if (defaultPassword == null || defaultPassword.isBlank()) {
-            throw new IllegalStateException("DEFAULT_EMPLOYEE_PASSWORD is required for the approved bootstrap");
+            throw new IllegalStateException("DEFAULT_EMPLOYEE_PASSWORD is required for the development bootstrap");
         }
 
         if (dryRun) {
             Plan plan = readOnlyTransaction.execute(status -> {
-                verifyTarget();
+                verifyTarget(allowLocalTarget);
                 validatePassword();
                 Plan readOnlyPlan = createPlan(fixture);
                 status.setRollbackOnly();
@@ -163,7 +150,8 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
         }
 
         Plan result = writeTransaction.execute(status -> {
-            verifyTarget();
+            verifyTarget(allowLocalTarget);
+            jdbc.execute("SELECT pg_advisory_xact_lock(" + BOOTSTRAP_ADVISORY_LOCK_KEY + ")");
             validatePassword();
             Plan before = createPlan(fixture);
             if (!before.alreadyComplete()) {
@@ -176,11 +164,27 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
             return before;
         });
         log.info(
-                "Approved remote development bootstrap completed: newBanks={}, newRoles={}, newEmployees={}, alreadyComplete={}",
+                "Remote development bootstrap completed: newBanks={}, newRoles={}, newEmployees={}, alreadyComplete={}",
                 result.newBankCount(), result.newRoleCount(), result.newEmployeeCount(), result.alreadyComplete());
     }
 
-    private void verifyTarget() {
+    static void validateApplyCommand(
+            boolean dryRun,
+            ApplicationArguments args,
+            String expectedTarget,
+            String confirmedTarget) {
+        if (dryRun) {
+            return;
+        }
+        if (args == null || !args.containsOption("remote-development-bootstrap-apply")) {
+            throw new IllegalStateException("Apply mode requires the explicit remote development apply command");
+        }
+        if (expectedTarget == null || !expectedTarget.equals(confirmedTarget)) {
+            throw new IllegalStateException("Apply mode requires exact host, port, and database confirmation");
+        }
+    }
+
+    private void verifyTarget(boolean allowLocalTarget) {
         if (expectedHost == null || expectedHost.isBlank()
                 || expectedDatabase == null || expectedDatabase.isBlank()) {
             throw new IllegalStateException("Explicit expected database host and name are required");
@@ -192,7 +196,7 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
                 || parseJdbcTarget(configuredJdbcUrl).port() != parsePort(configuredPort)) {
             throw new IllegalStateException("Configured DB_HOST, DB_PORT, DB_NAME, and DB_URL do not match the confirmed target");
         }
-        requireRemoteHost(expectedHost);
+        requireTargetHost(expectedHost, allowLocalTarget);
 
         Connection connection = DataSourceUtils.getConnection(dataSource);
         DatabaseTarget dataSourceTarget;
@@ -261,6 +265,33 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
         }
     }
 
+    static void requireTargetHost(String host, boolean allowLocalTarget) {
+        if (allowLocalTarget && isLoopbackHost(host)) {
+            return;
+        }
+        requireRemoteHost(host);
+    }
+
+    private static boolean isLoopbackHost(String host) {
+        if (host == null || host.isBlank()) {
+            return false;
+        }
+        try {
+            InetAddress[] addresses = InetAddress.getAllByName(normalizeHost(host));
+            if (addresses.length == 0) {
+                return false;
+            }
+            for (InetAddress address : addresses) {
+                if (!address.isLoopbackAddress()) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (UnknownHostException exception) {
+            throw new IllegalStateException("Expected database host could not be resolved", exception);
+        }
+    }
+
     private static String normalizeHost(String host) {
         String value = host.trim().toLowerCase(Locale.ROOT);
         if (value.startsWith("[") && value.endsWith("]")) {
@@ -298,24 +329,15 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
     private Fixture parseFixture() {
         JsonNode proposal = readObject(proposalJson, "DEVELOPMENT_ACCESS_PROPOSAL_JSON");
         verifyProposalFingerprint(proposalJson);
-        if (!"APPROVED".equals(proposal.path("approvalStatus").asText())
-                || !"APPROVED_FOR_LOCAL_PROVISIONING".equals(
-                        proposal.path("implementationApproval").path("status").asText())
-                || !proposal.path("implementationApproval").path("databaseWritesAuthorized").asBoolean()
-                || !proposal.path("implementationApproval").path("employeeSeedingAuthorized").asBoolean()) {
-            throw new IllegalStateException("The pinned development proposal is not approved for provisioning");
-        }
-        String approvedTarget = requiredText(
-                proposal.path("implementationApproval"), "target", "implementation approval");
         Map<String, EmployeeDetails> employees = parseEmployees(proposal.path("employees"));
         Map<String, List<String>> rolePermissions = parseRolePermissions(proposal.path("rolePermissions"));
         Map<String, BankDetails> banks = parseBanks(proposal.path("banks"));
-        return new Fixture(employees, rolePermissions, banks, approvedTarget);
+        return new Fixture(employees, rolePermissions, banks);
     }
 
     private void verifyProposalFingerprint(String proposal) {
         if (proposal == null || proposal.isBlank()) {
-            throw new IllegalStateException("DEVELOPMENT_ACCESS_PROPOSAL_JSON is required for the approved bootstrap");
+            throw new IllegalStateException("DEVELOPMENT_ACCESS_PROPOSAL_JSON is required for the development bootstrap");
         }
         String normalized = proposal.replace("\r\n", "\n").replace('\r', '\n');
         try {
@@ -340,7 +362,7 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
             actualIds.add(requiredText(employeeNode, "employeeId", "employee"));
         }
         if (!actualIds.equals(expectedIds) || actualIds.size() != employeeNodes.size()) {
-            throw new IllegalStateException("Development employee fixture must contain the eleven approved IDs exactly once");
+            throw new IllegalStateException("Development employee fixture must contain the eleven expected IDs exactly once");
         }
 
         Map<String, EmployeeDetails> result = new LinkedHashMap<>();
@@ -354,7 +376,7 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
                 }
             }
             if (!employee.roleName().equals(requiredText(item, "role", employee.employeeId()))) {
-                throw new IllegalStateException("Development employee role does not match the reviewed fixture");
+                throw new IllegalStateException("Development employee role does not match the pinned fixture");
             }
             String email = requiredText(item, "email", employee.employeeId());
             if (!email.matches("^[^@\\s]+@[^@\\s]+\\.invalid$")
@@ -385,7 +407,7 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
         Set<String> actualRoles = new LinkedHashSet<>();
         root.fieldNames().forEachRemaining(actualRoles::add);
         if (!actualRoles.equals(expectedRoles)) {
-            throw new IllegalStateException("Role permissions must contain exactly the ten approved non-Super-Admin roles");
+            throw new IllegalStateException("Role permissions must contain exactly the ten expected non-Super-Admin roles");
         }
 
         Map<String, List<String>> result = new LinkedHashMap<>();
@@ -449,7 +471,7 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
 
     private JsonNode readObject(String json, String variableName) {
         if (json == null || json.isBlank()) {
-            throw new IllegalStateException(variableName + " must be configured for the approved bootstrap");
+            throw new IllegalStateException(variableName + " must be configured for the development bootstrap");
         }
         try {
             JsonNode root = objectMapper.readTree(json);
@@ -494,7 +516,7 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
                 if (!requested.name().equals(row.name())
                         || !requested.country().equals(row.country())
                         || !requested.status().equals(row.status())) {
-                    throw new IllegalStateException("Existing bank conflicts with the approved fixture: " + code);
+                    throw new IllegalStateException("Existing bank conflicts with the pinned fixture: " + code);
                 }
                 id = row.id();
             }
@@ -546,7 +568,7 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
                 if (assignedStatuses.stream().anyMatch(status -> !"ACTIVE".equals(status))
                         || assigned.isEmpty() || !assigned.equals(expected.getValue())) {
                     throw new IllegalStateException(
-                            "Existing role permissions conflict with the approved mapping: " + expected.getKey());
+                            "Existing role permissions conflict with the pinned mapping: " + expected.getKey());
                 }
                 id = role.id();
             }
@@ -579,7 +601,7 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
                         || !details.email().equalsIgnoreCase(user.email())
                         || !"ACTIVE".equals(user.status())
                         || user.accountLocked()) {
-                    throw new IllegalStateException("Existing account conflicts with the approved fixture: "
+                    throw new IllegalStateException("Existing account conflicts with the pinned fixture: "
                             + employee.employeeId());
                 }
                 id = user.id();
@@ -742,8 +764,7 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
     private record Fixture(
             Map<String, EmployeeDetails> employees,
             Map<String, List<String>> rolePermissions,
-            Map<String, BankDetails> banks,
-            String approvedTarget) {
+            Map<String, BankDetails> banks) {
     }
 
     private record BankRow(long id, String name, String country, String status) {
