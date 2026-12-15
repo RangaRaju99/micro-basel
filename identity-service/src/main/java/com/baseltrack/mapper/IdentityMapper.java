@@ -1,10 +1,12 @@
 package com.baseltrack.mapper;
 
 import com.baseltrack.dto.response.BankResponse;
+import com.baseltrack.dto.response.AccessCodeMetadataResponse;
 import com.baseltrack.dto.response.PasswordPolicyResponse;
 import com.baseltrack.dto.response.SessionResponse;
 import com.baseltrack.dto.response.UserResponse;
 import com.baseltrack.entity.Bank;
+import com.baseltrack.entity.UserAccessCode;
 import com.baseltrack.entity.PasswordPolicy;
 import com.baseltrack.entity.User;
 import com.baseltrack.entity.UserSession;
@@ -14,6 +16,8 @@ import org.mapstruct.ReportingPolicy;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface IdentityMapper {
+    AccessCodeMetadataResponse accessCodeMetadata(UserAccessCode accessCode);
+
     @Mapping(target = "userId", source = "id")
     UserResponse user(User user);
 

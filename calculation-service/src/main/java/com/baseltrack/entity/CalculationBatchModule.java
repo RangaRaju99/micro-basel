@@ -11,7 +11,7 @@ import java.time.Instant;
         uniqueConstraints = @UniqueConstraint(
                 name = "uq_calculation_batch_module",
                 columnNames = {"batch_id", "module_type"}))
-public class CalculationBatchModule {
+public class CalculationBatchModule extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -28,8 +28,7 @@ public class CalculationBatchModule {
     @Column(name = "blocker_reason", columnDefinition = "text")
     private String blockerReason;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt = Instant.now();
+
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -41,5 +40,5 @@ public class CalculationBatchModule {
     public void setStatus(String status) { this.status = status; }
     public String getBlockerReason() { return blockerReason; }
     public void setBlockerReason(String blockerReason) { this.blockerReason = blockerReason; }
-    public Instant getCreatedAt() { return createdAt; }
+
 }

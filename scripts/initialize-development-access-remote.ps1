@@ -164,7 +164,6 @@ try {
     Write-Host "Remote database target from .env: $target"
     $env:DEVELOPMENT_USER_SEED_ENABLED = "false"
     $env:DEVELOPMENT_ACCESS_PROPOSAL_JSON = $normalizedProposalText
-    $env:MAIL_ENABLED = "false"
     $env:OUTBOX_ENABLED = "false"
 
     Write-Host "Remote development provisioning preflight"

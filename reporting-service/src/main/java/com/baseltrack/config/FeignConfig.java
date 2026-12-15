@@ -116,7 +116,7 @@ public class FeignConfig {
             }
             return Base64.getEncoder().encodeToString(mac.doFinal());
         } catch (Exception exception) {
-            throw new IllegalStateException("Reporting-to-Calculation signature unavailable", exception);
+            throw new IllegalStateException("Reporting downstream signature unavailable", exception);
         }
     }
 

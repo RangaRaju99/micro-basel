@@ -5,9 +5,9 @@
     <springProperty scope="context" name="LOG_MAX_FILE_SIZE" source="app.logging.max-file-size" defaultValue="10MB"/>
     <springProperty scope="context" name="LOG_MAX_HISTORY" source="app.logging.max-history" defaultValue="30"/>
     <springProperty scope="context" name="LOG_TOTAL_SIZE_CAP" source="app.logging.total-size-cap" defaultValue="500MB"/>
-    <property name="PATTERN" value="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX,UTC} %-5level [${APP_NAME}] [traceId=%X{traceId:-N/A}] [%thread] [%logger{40}] %msg%n"/>
+    <property name="PATTERN" value="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX,UTC} %-5level [${APP_NAME}] [traceId=%X{traceId:-N/A}] [employeeId=%X{employeeId:-N/A}] [jobId=%X{jobId:-N/A}] [%thread] [%logger{40}] %msg%n"/>
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender"><encoder><pattern>${PATTERN}</pattern></encoder></appender>
-    <springProfile name="!container">
+    <springProfile name="file-logging">
         <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
             <file>${LOG_DIRECTORY}/${APP_NAME}/application.log</file>
             <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
@@ -18,7 +18,7 @@
         </appender>
         <root level="${ROOT_LOG_LEVEL:-INFO}"><appender-ref ref="CONSOLE"/><appender-ref ref="FILE"/></root>
     </springProfile>
-    <springProfile name="container">
+    <springProfile name="!file-logging">
         <root level="${ROOT_LOG_LEVEL:-INFO}"><appender-ref ref="CONSOLE"/></root>
     </springProfile>
 </configuration>

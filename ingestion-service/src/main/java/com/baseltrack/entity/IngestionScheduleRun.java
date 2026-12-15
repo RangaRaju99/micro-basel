@@ -2,7 +2,7 @@ package com.baseltrack.entity;
 import jakarta.persistence.*;
 import java.time.Instant;
 @Entity @Table(name="ingestion_schedule_runs",schema="ingestion_schema")
-public class IngestionScheduleRun {
+public class IngestionScheduleRun extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="schedule_id",nullable=false) private Long scheduleId;
  @Column(name="started_at",nullable=false) private Instant startedAt=Instant.now();

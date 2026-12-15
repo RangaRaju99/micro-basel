@@ -1,10 +1,12 @@
 package com.baseltrack.service.impl;
 
 import com.baseltrack.entity.*;
+import com.baseltrack.client.IdentityEmployeeEligibilityClient;
 import com.baseltrack.exception.BankAccessDeniedException;
 import com.baseltrack.exception.InvalidRequestException;
 import com.baseltrack.exception.InvalidStateException;
 import com.baseltrack.exception.ResourceNotFoundException;
+import com.baseltrack.client.IdentityEmployeeEligibilityProvider;
 import com.baseltrack.repository.*;
 import com.baseltrack.security.GatewayPrincipal;
 import org.springframework.security.access.AccessDeniedException;
@@ -22,10 +24,6 @@ import java.util.*;
 public class ReportWorkflowService {
     private static final List<String> ACTIVE_QUERY_STATUSES =
             List.of("OPEN", "ASSIGNED", "RESPONSE_SUBMITTED", "RESOLVED", "REOPENED");
-    private static final Set<String> DELEGATE_ROLES = Set.of(
-            "Data Operations Analyst", "Data Quality Analyst", "Regulatory Reporting Analyst",
-            "Risk Analyst", "Finance Approver", "Compliance Officer");
-
     private final RegulatoryReportRepository reports;
     private final WorkflowInstanceRepository workflows;
     private final WorkflowStageRepository stages;
@@ -34,6 +32,7 @@ public class ReportWorkflowService {
     private final WorkflowAssignmentHistoryRepository assignmentHistory;
     private final WorkflowQueryRepository queries;
     private final WorkflowQueryHistoryRepository queryHistory;
+    private final IdentityEmployeeEligibilityProvider employeeEligibility;
 
     public ReportWorkflowService(
             RegulatoryReportRepository reports,
@@ -43,7 +42,8 @@ public class ReportWorkflowService {
             WorkflowApprovalHistoryRepository approvalHistory,
             WorkflowAssignmentHistoryRepository assignmentHistory,
             WorkflowQueryRepository queries,
-            WorkflowQueryHistoryRepository queryHistory) {
+            WorkflowQueryHistoryRepository queryHistory,
+            IdentityEmployeeEligibilityProvider employeeEligibility) {
         this.reports = reports;
         this.workflows = workflows;
         this.stages = stages;
@@ -52,6 +52,7 @@ public class ReportWorkflowService {
         this.assignmentHistory = assignmentHistory;
         this.queries = queries;
         this.queryHistory = queryHistory;
+        this.employeeEligibility = employeeEligibility;
     }
 
     public Long verifiedActorId(String role, String permission, Long bankId) {
@@ -249,7 +250,7 @@ public class ReportWorkflowService {
         }
         report.setApprovalStatus("APPROVED");
         report.setSubmissionStatus("INTERNALLY_SUBMITTED");
-        report.setUpdatedAt(Instant.now());
+
         reports.save(report);
         recordApproval(current, actor.userId(), "USER", "INTERNAL_SUBMISSION_EXECUTED", "INTERNALLY_SUBMITTED",
                 report.getReportVersion(), traceId,
@@ -303,7 +304,7 @@ public class ReportWorkflowService {
             workflow.setCompletedAt(Instant.now());
             workflows.save(workflow);
             report.setApprovalStatus("REJECTED");
-            report.setUpdatedAt(Instant.now());
+
             reports.save(report);
             return Map.of("workflow", workflow, "stage", current, "action", action);
         }
@@ -313,7 +314,7 @@ public class ReportWorkflowService {
         }
         if ("MANAGEMENT_APPROVAL".equals(current.getStageCode())) {
             report.setApprovalStatus("APPROVED");
-            report.setUpdatedAt(Instant.now());
+
             reports.save(report);
         }
         if (ReportWorkflowStagePolicy.POST_SUBMISSION_REVIEW.equals(current.getStageCode())) {
@@ -342,14 +343,18 @@ public class ReportWorkflowService {
             throw new InvalidStateException("No assignable workflow stage is pending");
         }
         ReportWorkflowStagePolicy.Stage definition = ReportWorkflowStagePolicy.find(current.getStageCode());
-        Long assigneeId = optionalId(body, "assignedUserId");
         String requestedRole = optionalText(body, "assignedRole", 100);
         if (!requestedRole.isBlank() && !definition.requiredRole().equals(requestedRole)) {
             throw new InvalidRequestException("The stage role is fixed by the approved workflow");
         }
-        if (assigneeId != null) {
-            throw new InvalidStateException(
-                    "Individual assignment is blocked because Identity has no approved employee-eligibility contract");
+        if (body.containsKey("assignedUserId")) {
+            throw new InvalidRequestException("Use assignedEmployeeId for a verified employee assignment");
+        }
+        Long assigneeId = null;
+        if (body.containsKey("assignedEmployeeId")) {
+            String employeeId = requiredText(body, "assignedEmployeeId", 100);
+            assigneeId = eligibleEmployeeId(employeeId, bankId, definition.requiredRole(),
+                    definition.requiredPermission(), "REPORT_WORKFLOW_STAGE_ASSIGNMENT");
         }
         WorkflowAssignment assignment = currentAssignment(current);
         if (assignment == null) {
@@ -460,11 +465,31 @@ public class ReportWorkflowService {
             throw new InvalidStateException("Only an open query can be assigned");
         }
         String role = requiredText(body, "assignedRole", 100);
-        if (!DELEGATE_ROLES.contains(role)) {
+        String permission = ReportWorkflowStagePolicy.queryAssignmentPermission(role);
+        if (permission == null
+                || ReportWorkflowStagePolicy.queryCorrectionPermissions(role).isEmpty()) {
             throw new InvalidRequestException("Query delegation role is not permitted");
         }
-        throw new InvalidStateException(
-                "Query delegation is blocked because Identity has no approved employee-eligibility contract");
+        String employeeId = requiredText(body, "assignedEmployeeId", 100);
+        query.setAssignedUserId(eligibleEmployeeId(
+                employeeId, bankId, role, permission, "REPORT_QUERY_DELEGATION"));
+        query.setAssignedRole(role);
+        query.setStatus("ASSIGNED");
+
+        query = queries.save(query);
+        recordQuery(query, actor.userId(), "ASSIGNED", query.getStatus(),
+                "Assigned to an eligible " + role, traceId);
+        return Map.of("query", query);
+    }
+
+    private Long eligibleEmployeeId(
+            String employeeId, Long bankId, String role, String permission, String operation) {
+        IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse eligibility =
+                employeeEligibility.check(employeeId, bankId, role, permission, operation);
+        if (!eligibility.eligible() || eligibility.userId() == null || eligibility.userId() <= 0) {
+            throw new AccessDeniedException("The selected employee is not eligible for this assignment");
+        }
+        return eligibility.userId();
     }
 
     private Map<String, Object> submitQueryResponse(
@@ -484,7 +509,7 @@ public class ReportWorkflowService {
         query.setResponseText(response);
         query.setResponseByUserId(actor.userId());
         query.setStatus("RESPONSE_SUBMITTED");
-        query.setUpdatedAt(Instant.now());
+
         query = queries.save(query);
         recordQuery(query, actor.userId(), "RESPONSE_SUBMITTED", query.getStatus(), response, traceId);
         return Map.of("query", query);
@@ -515,7 +540,7 @@ public class ReportWorkflowService {
         query.setResolvedByUserId(actor.userId());
         query.setResponseText(resolution);
         query.setStatus("RESOLVED");
-        query.setUpdatedAt(Instant.now());
+
         query = queries.save(query);
         recordQuery(query, actor.userId(), "MANAGEMENT_RESOLVED", query.getStatus(),
                 resolution, traceId);
@@ -544,7 +569,7 @@ public class ReportWorkflowService {
             throw new InvalidStateException("The query reviewer must be independent of its prior participants");
         }
         query.setStatus("ACCEPTED");
-        query.setUpdatedAt(Instant.now());
+
         queries.save(query);
         recordQuery(query, actor.userId(), "REVIEWER_ACCEPTED", query.getStatus(),
                 optionalText(body, "remarks", 1000), traceId);
@@ -575,7 +600,7 @@ public class ReportWorkflowService {
         query.setResponseByUserId(null);
         query.setResolvedByUserId(null);
         query.setStatus("REOPENED");
-        query.setUpdatedAt(Instant.now());
+
         query = queries.save(query);
         workflow.setStatus("QUERY_RAISED");
         workflows.save(workflow);

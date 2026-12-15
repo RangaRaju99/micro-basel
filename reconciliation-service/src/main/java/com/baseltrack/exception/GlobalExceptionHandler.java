@@ -1,7 +1,6 @@
 package com.baseltrack.exception;
 import com.baseltrack.response.ApiResponse; import com.baseltrack.util.ResponseUtil;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.dao.*; import org.springframework.http.*; import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException; import org.springframework.security.core.AuthenticationException;
@@ -11,8 +10,9 @@ import org.springframework.web.HttpRequestMethodNotSupportedException; import or
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException; import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException; import org.springframework.web.servlet.resource.NoResourceFoundException;
 import java.util.*;
-@RestControllerAdvice public class GlobalExceptionHandler {
- private static final Logger log=LoggerFactory.getLogger(GlobalExceptionHandler.class);
+@RestControllerAdvice
+@Slf4j
+public class GlobalExceptionHandler {
  @ExceptionHandler(ResourceNotFoundException.class) public ResponseEntity<ApiResponse<Void>> notFound(ResourceNotFoundException e){return error(e.getMessage(),"RESOURCE_NOT_FOUND",HttpStatus.NOT_FOUND,null);}
  @ExceptionHandler(DuplicateResourceException.class) public ResponseEntity<ApiResponse<Void>> duplicate(DuplicateResourceException e){return error(e.getMessage(),"DUPLICATE_RESOURCE",HttpStatus.CONFLICT,null);}
  @ExceptionHandler({InvalidRequestException.class,IllegalArgumentException.class}) public ResponseEntity<ApiResponse<Void>> invalid(IllegalArgumentException e){return error(e.getMessage(),"INVALID_REQUEST",HttpStatus.BAD_REQUEST,null);}

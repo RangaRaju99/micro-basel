@@ -11,7 +11,7 @@ import java.time.Instant;
 
 @Entity
 @Table(name = "workflow_queries", schema = "reporting_schema")
-public class WorkflowQuery {
+public class WorkflowQuery extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -46,11 +46,9 @@ public class WorkflowQuery {
     @Column(name = "resolved_by_user_id")
     private Long resolvedByUserId;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt = Instant.now();
 
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt = Instant.now();
+
+
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -74,7 +72,7 @@ public class WorkflowQuery {
     public void setResponseByUserId(Long responseByUserId) { this.responseByUserId = responseByUserId; }
     public Long getResolvedByUserId() { return resolvedByUserId; }
     public void setResolvedByUserId(Long resolvedByUserId) { this.resolvedByUserId = resolvedByUserId; }
-    public Instant getCreatedAt() { return createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+
+
 }

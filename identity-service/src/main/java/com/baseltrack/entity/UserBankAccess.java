@@ -1,7 +1,7 @@
 package com.baseltrack.entity;
 import jakarta.persistence.*; import java.time.Instant;
 @Entity @Table(name="user_bank_access",schema="identity_schema",uniqueConstraints=@UniqueConstraint(columnNames={"user_id","bank_id"}))
-public class UserBankAccess {
+public class UserBankAccess extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="user_id",nullable=false) private Long userId;
  @Column(name="bank_id",nullable=false) private Long bankId;

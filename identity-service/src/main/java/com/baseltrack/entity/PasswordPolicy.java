@@ -3,7 +3,7 @@ package com.baseltrack.entity;
 import jakarta.persistence.*;
 
 @Entity @Table(name="password_policies", schema="identity_schema")
-public class PasswordPolicy {
+public class PasswordPolicy extends BaseEntity {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
     @Column(name="minimum_length", nullable=false) private int minimumLength=12;
     @Column(name="maximum_length", nullable=false) private int maximumLength=128;

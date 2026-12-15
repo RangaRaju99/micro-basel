@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.math.BigDecimal;
 @Entity @Table(name="reconciliation_results",schema="reconciliation_schema")
-public class ReconciliationResult {
+public class ReconciliationResult extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="reconciliation_run_id",nullable=false) private Long reconciliationRunId;
  @Column(name="item_code",nullable=false,length=100) private String itemCode;

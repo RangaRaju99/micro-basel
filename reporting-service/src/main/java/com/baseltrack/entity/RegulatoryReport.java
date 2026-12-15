@@ -12,7 +12,7 @@ import java.time.LocalDate;
 
 @Entity
 @Table(name = "regulatory_reports", schema = "reporting_schema")
-public class RegulatoryReport {
+public class RegulatoryReport extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -53,11 +53,9 @@ public class RegulatoryReport {
     @Column(name = "created_by_user_id")
     private Long createdByUserId;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt = Instant.now();
 
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt = Instant.now();
+
+
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -85,7 +83,7 @@ public class RegulatoryReport {
     public void setArchived(boolean archived) { this.archived = archived; }
     public Long getCreatedByUserId() { return createdByUserId; }
     public void setCreatedByUserId(Long createdByUserId) { this.createdByUserId = createdByUserId; }
-    public Instant getCreatedAt() { return createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
+
+
+
 }

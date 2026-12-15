@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
 @Entity @Table(name="validation_issues",schema="reconciliation_schema")
-public class ValidationIssue {
+public class ValidationIssue extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="validation_run_id",nullable=false) private Long validationRunId;
  @Column(name="issue_code",nullable=false,length=100) private String issueCode;
@@ -9,7 +9,7 @@ public class ValidationIssue {
  @Column(name="assigned_user_id") private Long assignedUserId;
  @Column(name="resolved_at") private Instant resolvedAt;
  @Column(name="resolution_note",columnDefinition="text") private String resolutionNote;
- @Column(name="created_at",nullable=false) private Instant createdAt=Instant.now();
+
  public Long getId(){return id;} public void setId(Long v){id=v;}
  public Long getValidationRunId(){return validationRunId;} public void setValidationRunId(Long v){validationRunId=v;}
  public String getIssueCode(){return issueCode;} public void setIssueCode(String v){issueCode=v;}

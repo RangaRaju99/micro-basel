@@ -1,7 +1,7 @@
 package com.baseltrack.entity;
 import jakarta.persistence.*;
 @Entity @Table(name="permissions", schema="identity_schema")
-public class Permission {
+public class Permission extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(nullable=false,unique=true,length=100) private String code;
  @Column(nullable=false,length=150) private String name;

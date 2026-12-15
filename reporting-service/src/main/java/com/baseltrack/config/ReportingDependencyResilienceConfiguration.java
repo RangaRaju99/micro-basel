@@ -7,8 +7,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryConfig;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,8 +16,8 @@ import java.time.Duration;
 import java.util.function.Predicate;
 
 @Configuration
+@Slf4j
 public class ReportingDependencyResilienceConfiguration {
-    private static final Logger log = LoggerFactory.getLogger(ReportingDependencyResilienceConfiguration.class);
     private static final Predicate<Throwable> TRANSIENT_FAILURE = ReportingDependencyResilienceConfiguration::isTransient;
 
     @Bean

@@ -27,8 +27,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -41,8 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @Profile("local")
 @ConditionalOnProperty(name = "app.development.user-seed.enabled", havingValue = "true")
+@Slf4j
 public class DevelopmentEmployeeSeeder implements ApplicationRunner {
-    private static final Logger log = LoggerFactory.getLogger(DevelopmentEmployeeSeeder.class);
     private static final String SUPER_ADMIN = "Super Admin";
     private static final Set<String> DEVELOPMENT_BANK_CODES = Set.of("DEMO001", "DEMO002");
     private static final List<EmployeeRole> EMPLOYEES = List.of(

@@ -75,6 +75,11 @@ public class GatewayAuthorizationManager
     }
 
     private static String requiredPermission(String method, String path) {
+        if (matches(method, path, "POST", "/api/auth/admin/otp/generate")
+                || matches(method, path, "GET", "/api/auth/admin/otp/status/{employeeId}")
+                || matches(method, path, "POST", "/api/auth/admin/otp/revoke")) {
+            return "USER_ACCESS_CODE_MANAGE";
+        }
         if (matches(method, path, "POST", "/api/auth/logout")) return "SESSION_TERMINATE";
         if (matches(method, path, "POST", "/api/auth/change-password")) return "PASSWORD_CHANGE";
 

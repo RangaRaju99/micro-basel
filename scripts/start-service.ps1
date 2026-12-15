@@ -197,7 +197,7 @@ try {
         throw "Local startup requires EUREKA_SECURITY_ENABLED=false"
     }
 
-    foreach ($name in @("MAIL_ENABLED", "OUTBOX_ENABLED")) {
+    foreach ($name in @("OUTBOX_ENABLED")) {
         $value = [Environment]::GetEnvironmentVariable($name, "Process")
         if ($value -match '^(true|1|yes)$') {
             throw "$name must be false for local runtime verification"

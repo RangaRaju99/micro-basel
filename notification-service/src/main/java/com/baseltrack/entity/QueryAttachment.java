@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
 @Entity @Table(name="query_attachments",schema="notification_schema")
-public class QueryAttachment {
+public class QueryAttachment extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="query_id",nullable=false) private Long queryId;
  @Column(name="original_file_name",nullable=false) private String originalFileName;

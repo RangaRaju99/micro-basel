@@ -4,14 +4,13 @@ import com.baseltrack.response.ApiResponse;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.retry.Retry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class IdentityEmployeeEligibilityProvider {
-    private static final Logger log = LoggerFactory.getLogger(IdentityEmployeeEligibilityProvider.class);
     private final IdentityEmployeeEligibilityClient client;
     private final CircuitBreaker circuitBreaker;
     private final Retry retry;

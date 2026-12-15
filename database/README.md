@@ -17,23 +17,27 @@ The idempotent initializer can be used again only after explicit approval:
 
 The PowerShell wrapper reads the existing `.env` without printing credentials, restricts the target
 to `localhost:5432/baseltrack`, discovers `psql` from `PATH`, `PSQL_PATH`, or the verified
-PostgreSQL 18 path, and runs `initialize-baseltrack.sql`. The initial 23-script run completed successfully. The current 24-script entrypoint includes the
-subsequently approved RBAC migration, which was applied separately and verified. Do not pass
+PostgreSQL 18 path, and runs `initialize-baseltrack.sql`. The initial 23-script run completed successfully. The current entrypoint includes the
+subsequently approved RBAC migration and the new JPA auditing migration bodies. Those JPA auditing
+changes have not been executed against a database. Do not pass
 `-Approved` again unless the target changes are reviewed and authorized.
 
-The SQL entrypoint includes 24 scripts in this order:
+The SQL entrypoint runs 25 SQL includes and seven JPA auditing migration bodies in this order:
 
 1. Seven schema creation statements.
-2. The seven service base-table scripts, including all current JPA entity mappings.
+2. The seven service base-table scripts for the 85 current entity tables.
 3. Identity authentication/outbox, Calculation batch/history, and Reconciliation uniqueness/
    optimistic-locking migrations.
-4. The seven service index scripts.
-5. Identity permission/password-policy/reference-role data and Configuration module data.
-6. The narrow-RBAC migration, which deactivates the legacy broad `REPORT_UPDATE` and
+4. The seven additive service-local JPA auditing migration bodies, inside the initializer's
+   transaction.
+5. The seven service index scripts.
+6. Identity permission/password-policy/reference-role data and Configuration module data.
+7. The narrow-RBAC migration, which deactivates the legacy broad `REPORT_UPDATE` and
    `WORKFLOW_UPDATE` codes.
 
-All includes run inside one transaction with psql `ON_ERROR_STOP`; a failed script aborts the
-initialization. The entrypoint intentionally does not create database roles or grants.
+All includes and migration bodies run inside one transaction with psql `ON_ERROR_STOP`; a failed
+statement aborts the initialization. The entrypoint intentionally does not create database roles
+or grants.
 
 `02-create-database-roles.sql` and `03-grant-schema-permissions.sql` are for a production
 per-service-account model and are not part of local initialization. The existing

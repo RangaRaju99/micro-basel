@@ -8,6 +8,8 @@ import com.baseltrack.exception.*;
 import com.baseltrack.mapper.NotificationRecordMapper;
 import com.baseltrack.repository.*;
 import com.baseltrack.service.NotificationService;
+import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -18,7 +20,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.*;
 import java.util.*;
-@Service @Transactional
+import java.util.concurrent.TimeUnit;
+@Service @Transactional @Slf4j
 public class NotificationServiceImpl implements NotificationService {
  private final NotificationRepository legacy;private final RegulatoryQueryRepository queries;private final QueryAssignmentRepository assignments;
  private final QueryResponseRepository responses;private final QueryClarificationRepository clarifications;
@@ -85,15 +88,15 @@ public class NotificationServiceImpl implements NotificationService {
    if(path.endsWith("/attachments")&&"POST".equals(method))return attachmentUpload(q,b,actor);
    if(path.endsWith("/attachments"))return Map.of("attachments",attachments.findAll().stream().filter(a->a.getQueryId().equals(q.getId())).toList());
    if(path.contains("/attachments/")){Long aid=Long.valueOf(v.get("attachmentId"));QueryAttachment a=attachments.findById(aid).orElseThrow(()->new ResourceNotFoundException("Attachment not found"));if(!a.getQueryId().equals(q.getId()))throw new InvalidRequestException("Attachment is outside query");return Map.of("attachment",a,"downloadStatus","BLOCKED","reason","Malware verification and authorized file storage are unavailable");}
-   if("PUT".equals(method)){if(!Set.of("OPEN","ASSIGNED").contains(q.getStatus()))throw new InvalidQueryStateException("Query is not editable");if(b.containsKey("title"))q.setTitle(text(b,"title"));if(b.containsKey("description"))q.setDescription(text(b,"description"));if(b.containsKey("priority"))q.setPriority(text(b,"priority"));q.setUpdatedAt(Instant.now());queries.save(q);return Map.of("query",q);}
+   if("PUT".equals(method)){if(!Set.of("OPEN","ASSIGNED").contains(q.getStatus()))throw new InvalidQueryStateException("Query is not editable");if(b.containsKey("title"))q.setTitle(text(b,"title"));if(b.containsKey("description"))q.setDescription(text(b,"description"));if(b.containsKey("priority"))q.setPriority(text(b,"priority"));queries.save(q);return Map.of("query",q);}
    if("DELETE".equals(method)){if(!Set.of("OPEN","REJECTED").contains(q.getStatus()))throw new InvalidQueryStateException("Query cannot be deleted");queries.delete(q);return Map.of("deleted",true);}
   }
   return Map.of("queries",queries.findAll().stream().filter(q->bank.equals(q.getBankId())).toList());
  }
  private Map<String,Object> queryOnly(String id,Long bank){return Map.of("query",query(id,bank));}
  private RegulatoryQuery query(String id,Long bank){RegulatoryQuery q=queries.findById(Long.valueOf(id)).orElseThrow(()->new ResourceNotFoundException("Query not found"));if(q.getBankId()!=null&&!bank.equals(q.getBankId()))throw new BankAccessDeniedException("Query is outside bank scope");return q;}
- private Map<String,Object> assign(RegulatoryQuery q,Map<String,Object>b,String actor,boolean reassign){if(reassign&&q.getAssignedUserId()!=null){for(QueryAssignment old:assignments.findAll().stream().filter(a->a.getQueryId().equals(q.getId())&&a.getReleasedAt()==null).toList()){old.setReleasedAt(Instant.now());assignments.save(old);}}if(!b.containsKey("assignedUserId")&&!b.containsKey("assignedRole"))throw new InvalidRequestException("Assignment user or role is required");Long user=b.containsKey("assignedUserId")?parseActor(text(b,"assignedUserId")):null;String role=text(b,"assignedRole");QueryAssignment a=new QueryAssignment();a.setQueryId(q.getId());a.setAssignedUserId(user);a.setAssignedRole(role);a.setActorUserId(parseActor(actor));assignments.save(a);q.setAssignedUserId(user);q.setAssignedRole(role);q.setStatus("ASSIGNED");q.setUpdatedAt(Instant.now());queries.save(q);history(q,"OPEN","ASSIGNED",actor,reassign?"Reassigned":"Assigned");notify(user,role,"QUERY_ASSIGNED","Query "+q.getId()+" assigned");return Map.of("query",q,"assignment",a);}
- private Map<String,Object> transition(RegulatoryQuery q,String newStatus,Map<String,Object>b,String actor,String reason){String old=q.getStatus();q.setStatus(newStatus);q.setUpdatedAt(Instant.now());if("CLOSED".equals(newStatus))q.setClosedAt(Instant.now());queries.save(q);history(q,old,newStatus,actor,reason);notify(q.getAssignedUserId(),q.getAssignedRole(),"QUERY_STATUS_"+newStatus,"Query "+q.getId()+" changed to "+newStatus);return Map.of("query",q,"previousStatus",old,"newStatus",newStatus);}
+ private Map<String,Object> assign(RegulatoryQuery q,Map<String,Object>b,String actor,boolean reassign){if(reassign&&q.getAssignedUserId()!=null){for(QueryAssignment old:assignments.findAll().stream().filter(a->a.getQueryId().equals(q.getId())&&a.getReleasedAt()==null).toList()){old.setReleasedAt(Instant.now());assignments.save(old);}}if(!b.containsKey("assignedUserId")&&!b.containsKey("assignedRole"))throw new InvalidRequestException("Assignment user or role is required");Long user=b.containsKey("assignedUserId")?parseActor(text(b,"assignedUserId")):null;String role=text(b,"assignedRole");QueryAssignment a=new QueryAssignment();a.setQueryId(q.getId());a.setAssignedUserId(user);a.setAssignedRole(role);a.setActorUserId(parseActor(actor));assignments.save(a);q.setAssignedUserId(user);q.setAssignedRole(role);q.setStatus("ASSIGNED");queries.save(q);history(q,"OPEN","ASSIGNED",actor,reassign?"Reassigned":"Assigned");notify(user,role,"QUERY_ASSIGNED","Query "+q.getId()+" assigned");return Map.of("query",q,"assignment",a);}
+ private Map<String,Object> transition(RegulatoryQuery q,String newStatus,Map<String,Object>b,String actor,String reason){String old=q.getStatus();q.setStatus(newStatus);if("CLOSED".equals(newStatus))q.setClosedAt(Instant.now());queries.save(q);history(q,old,newStatus,actor,reason);notify(q.getAssignedUserId(),q.getAssignedRole(),"QUERY_STATUS_"+newStatus,"Query "+q.getId()+" changed to "+newStatus);return Map.of("query",q,"previousStatus",old,"newStatus",newStatus);}
  private void history(RegulatoryQuery q,String previous,String next,String actor,String reason){QueryStatusHistory h=new QueryStatusHistory();h.setQueryId(q.getId());h.setPreviousStatus(previous);h.setNewStatus(next);h.setActorUserId(parseActor(actor));h.setReason(reason);history.save(h);}
  private Map<String,Object> attachmentUpload(RegulatoryQuery q,Map<String,Object>b,String actor){if(!b.containsKey("originalFileName")||!b.containsKey("checksum"))throw new InvalidRequestException("Attachment name and checksum are required");String name=safeName(text(b,"originalFileName"));long size=b.containsKey("fileSize")?Long.parseLong(text(b,"fileSize")):0L;if(size>25L*1024*1024)throw new FileSizeExceededException("Attachment exceeds 25 MB");QueryAttachment a=new QueryAttachment();a.setQueryId(q.getId());a.setOriginalFileName(name);a.setStorageReference("quarantine://"+UUID.randomUUID());a.setFileSize(size);a.setChecksum(text(b,"checksum"));a.setUploadedUserId(parseActor(actor));attachments.save(a);notify(q.getAssignedUserId(),q.getAssignedRole(),"ATTACHMENT_UPLOADED","A query attachment was uploaded and remains unverified");return Map.of("attachment",a,"verificationStatus","UNVERIFIED");}
  private Map<String,Object> dashboard(Long bank){List<RegulatoryQuery> q=queries.findAll().stream().filter(x->bank.equals(x.getBankId())).toList();return Map.of("total",q.size(),"open",q.stream().filter(x->"OPEN".equals(x.getStatus())).count(),"closed",q.stream().filter(x->"CLOSED".equals(x.getStatus())).count(),"escalated",q.stream().filter(x->"ESCALATED".equals(x.getStatus())).count(),"overdue",q.stream().filter(x->isOverdue(x)).count());}
@@ -112,5 +115,40 @@ public class NotificationServiceImpl implements NotificationService {
  private Long parseActor(String actor){try{return actor==null||actor.isBlank()?null:Long.valueOf(actor);}catch(NumberFormatException e){return null;}}
  private String safeName(String name){if(name==null)throw new InvalidRequestException("Attachment name is required");String n=Paths.get(name.replace("\\","/")).getFileName().toString();if(n.isBlank()||n.contains("..")||n.length()>255)throw new InvalidRequestException("Unsafe attachment name");return n;}
  @Scheduled(fixedDelayString="${app.notification.reminder-delay-ms:86400000}")
- public void sendDueReminders(){LocalDate today=LocalDate.now();for(RegulatoryQuery q:queries.findAll()){if(q.getDueDate()!=null&&q.getDueDate().isBefore(today)&&!Set.of("CLOSED","REJECTED").contains(q.getStatus()))notify(q.getAssignedUserId(),q.getAssignedRole(),"QUERY_OVERDUE","Query "+q.getId()+" is overdue");}}
+ public void sendDueReminders() {
+  Map<String, String> previousMdc = MDC.getCopyOfContextMap();
+  String jobId = UUID.randomUUID().toString();
+  MDC.put("traceId", jobId);
+  MDC.put("jobId", jobId);
+  MDC.put("employeeId", "SYSTEM");
+  long startedAt = System.nanoTime();
+  int processed = 0;
+  log.info("SCHEDULED_JOB_STARTED job=notification-reminders");
+  try {
+   LocalDate today = LocalDate.now();
+   for (RegulatoryQuery query : queries.findAll()) {
+    if (query.getDueDate() != null && query.getDueDate().isBefore(today)
+            && !Set.of("CLOSED", "REJECTED").contains(query.getStatus())) {
+     notify(query.getAssignedUserId(), query.getAssignedRole(), "QUERY_OVERDUE",
+             "Query " + query.getId() + " is overdue");
+     processed++;
+    }
+   }
+   log.info("SCHEDULED_JOB_COMPLETED job=notification-reminders processed={} durationMs={}",
+           processed, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+  } catch (RuntimeException exception) {
+   log.error("SCHEDULED_JOB_FAILED job=notification-reminders processed={}", processed, exception);
+   throw exception;
+  } finally {
+   restoreMdc(previousMdc);
+  }
+ }
+
+ private static void restoreMdc(Map<String, String> previousMdc) {
+  if (previousMdc == null) {
+   MDC.clear();
+  } else {
+   MDC.setContextMap(previousMdc);
+  }
+ }
 }

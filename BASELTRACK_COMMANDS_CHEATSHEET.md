@@ -151,7 +151,7 @@ Execute as one script in one database session/transaction. The file uses `BEGIN`
 database/verify-baseltrack-remote.sql
 ```
 
-The documented verifier checks seven schemas, 83 tables, per-table column counts, critical columns, 67 named indexes, required key constraints, 55 expected foreign-key relationships, effective privileges and the development access fixture.
+The documented verifier checks seven schemas, 85 tables, per-table column counts, critical columns, 69 named indexes, required key constraints, 57 expected foreign-key relationships, effective privileges and the development access fixture.
 
 It is read-only and does not retrieve password hashes. Missing employee/bank data is expected before provisioning. Not every column type, index expression or constraint definition is automatically compared: inspect the printed definitions where required. Check effective privileges while connected as the actual `DB_USERNAME`; a DBA connection alone cannot prove the application account has access.
 
@@ -478,7 +478,6 @@ Prefer:
 | External configuration / `.env` | No | No | Affected processes |
 | Database hostname/port/account | Only if new target needs setup | No | All DB-connected services |
 | JWT/HMAC/master secret | No | No | All affected signing/verification services |
-| Gmail SMTP environment variables | No | No | Services using those settings |
 | Database index only | Approved migration | No | Usually no |
 | Database reference or business data | Authorized operation | No | Usually no; consider caches/tokens |
 | Test code only | No | Not for running application | No |
@@ -496,10 +495,9 @@ Stop the seven DB-connected services and Gateway for a clean transition. Update 
 
 Eureka can stay running when unchanged. Login again through Swagger. No Java rebuild is needed solely for credential changes; no baseline SQL rerun if the target database is already ready.
 
-## 13. Changed JWT/HMAC signing keys, SMTP or service properties
+## 13. Changed JWT/HMAC signing keys or service properties
 
 - **JWT/HMAC/master secret:** coordinate restart of all affected signing/verifying applications. A mismatch between caller and receiver can cause authentication errors. Obtain a fresh access token; do not regenerate keys casually.
-- **SMTP:** restart only services actually consuming the changed mail settings, such as Identity or Notification when configured. Test only with an approved recipient.
 - **Packaged properties/logging/Feign/retry/circuit-breaker settings:** rebuild/restart affected module.
 - **External runtime properties:** restart affected process; no package build if source/artifact unchanged.
 - **Port, route or Eureka discovery changes:** also update and restart any affected callers, Gateway or clients.
@@ -561,7 +559,7 @@ Get-Command java
 Get-Command mvn
 ```
 
-Java 17 and Maven are the documented prerequisites for this remote setup. The optional coverage aggregation command also requires Node.js.
+Java 21 and Maven are the documented prerequisites for this remote setup. The optional coverage aggregation command also requires Node.js.
 
 ## 18. Maven commands
 

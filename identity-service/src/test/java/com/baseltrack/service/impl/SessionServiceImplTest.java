@@ -82,6 +82,7 @@ class SessionServiceImplTest {
                                 "EMP1006", 1L, "Risk Analyst", "CALCULATION_READ", "Calculation review"));
 
         org.junit.jupiter.api.Assertions.assertTrue(result.eligible());
+        org.junit.jupiter.api.Assertions.assertEquals(100L, result.userId());
     }
 
     @Test

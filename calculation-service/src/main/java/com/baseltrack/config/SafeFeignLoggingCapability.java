@@ -5,16 +5,15 @@ import feign.Capability;
 import feign.Client;
 import feign.Request;
 import feign.Response;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 
 import java.io.IOException;
 import java.net.URI;
 import java.util.Collection;
 
+@Slf4j
 public final class SafeFeignLoggingCapability implements Capability {
-    private static final Logger log = LoggerFactory.getLogger(SafeFeignLoggingCapability.class);
     private final String caller;
 
     public SafeFeignLoggingCapability(String caller) {

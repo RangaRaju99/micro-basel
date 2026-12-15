@@ -25,6 +25,13 @@ final class ReportWorkflowStagePolicy {
             "Risk Analyst", Set.of("CALCULATION_EXECUTE"),
             "Finance Approver", Set.of("CALCULATION_APPROVE"),
             "Compliance Officer", Set.of("REPORT_COMPLIANCE_APPROVE"));
+    private static final Map<String, String> QUERY_ASSIGNMENT_PERMISSIONS = Map.of(
+            "Data Operations Analyst", "SOURCE_SYSTEM_UPDATE",
+            "Data Quality Analyst", "DQ_UPDATE",
+            "Regulatory Reporting Analyst", "REPORT_REQUEST_UPDATE",
+            "Risk Analyst", "CALCULATION_EXECUTE",
+            "Finance Approver", "CALCULATION_APPROVE",
+            "Compliance Officer", "REPORT_COMPLIANCE_APPROVE");
 
     private ReportWorkflowStagePolicy() {
     }
@@ -42,6 +49,10 @@ final class ReportWorkflowStagePolicy {
 
     static Set<String> queryCorrectionPermissions(String role) {
         return QUERY_CORRECTION_PERMISSIONS.getOrDefault(role, Set.of());
+    }
+
+    static String queryAssignmentPermission(String role) {
+        return QUERY_ASSIGNMENT_PERMISSIONS.get(role);
     }
 
     record Stage(String code, String requiredRole, String requiredPermission) {

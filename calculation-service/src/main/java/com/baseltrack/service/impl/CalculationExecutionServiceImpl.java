@@ -49,7 +49,7 @@ public class CalculationExecutionServiceImpl implements CalculationExecutionServ
         batch.setReportingPeriod(request.reportingPeriod());
         batch.setStatus("BLOCKED");
         batch.setFailureReason(CalculationExecutionSupport.ELIGIBILITY_BLOCKER);
-        batch.setCreatedBy(actorId);
+        batch.setCreatedByUserId(actorId);
         batch.setCorrelationId(MDC.get("traceId"));
         CalculationBatch savedBatch = batches.save(batch);
         List<CalculationBatchModule> outcomes = requestedModules.stream()

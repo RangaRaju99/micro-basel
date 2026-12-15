@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
 @Entity @Table(name="notifications",schema="notification_schema")
-public class Notification {
+public class Notification extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="recipient_user_id") private Long recipientUserId;
  @Column(name="recipient_role",length=100) private String recipientRole;
@@ -9,7 +9,7 @@ public class Notification {
  @Column(name="related_entity",length=100) private String relatedEntity;
  @Column(name="related_entity_id",length=100) private String relatedEntityId;
  @Column(nullable=false) private String status="UNREAD";
- @Column(name="created_at",nullable=false) private Instant createdAt=Instant.now();
+
  @Column(name="read_at") private Instant readAt;
  public Long getId(){return id;} public void setId(Long v){id=v;}
  public Long getRecipientUserId(){return recipientUserId;} public void setRecipientUserId(Long v){recipientUserId=v;}

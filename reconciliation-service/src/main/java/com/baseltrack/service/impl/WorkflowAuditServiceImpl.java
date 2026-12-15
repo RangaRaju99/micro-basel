@@ -28,8 +28,8 @@ public class WorkflowAuditServiceImpl implements WorkflowAuditService {
         record.setResourceType(resourceType);
         record.setOperation(operation);
         record.setStatus("COMPLETED");
-        record.setCreatedBy(String.valueOf(actorId));
-        record.setCreatedAt(Instant.now());
+
+
         try {
             record.setPayload(objectMapper.writeValueAsString(payload));
         } catch (JsonProcessingException exception) {

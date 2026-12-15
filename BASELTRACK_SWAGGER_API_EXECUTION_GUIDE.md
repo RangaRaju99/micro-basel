@@ -168,6 +168,58 @@ Browser actions:
 
 Keep access and refresh tokens only in the active test session; do not copy them into the ID tracking sheet. Record the returned non-secret user ID and bank scope privately if needed. Obtain a session ID only through an authorized session-list API.
 
+### OTP login and password recovery
+
+The Identity Service also exposes `POST /api/auth/login/otp` and
+`POST /api/auth/forgot-password/verify`. The OTP login request uses an employee ID
+and an unused `LOGIN` OTP issued by an administrator. A password-reset request uses
+an unused `PASSWORD_RESET` OTP; the verification response returns a short-lived,
+one-time authorization token for the existing `POST /api/auth/reset-password`
+operation. The new password is still checked against the stored password policy,
+and active sessions are revoked after a successful reset.
+
+Only an authorized administrator can call the OTP batch management endpoints.
+Plaintext OTPs are returned once in the `POST /api/auth/admin/otp/generate`
+response; deliver them to the employee only through the organization's approved
+internal process. The status endpoint returns batch metadata and counts, never OTP
+values. Do not save or share the generation response outside that approved process.
+
+Example administrator batch request:
+
+```json
+{
+  "employeeId": "EMP1001",
+  "purpose": "LOGIN",
+  "count": 5,
+  "revokePreviousUnused": true
+}
+```
+
+The one-time response contains `data.codes`; these illustrative values are not real:
+
+```json
+{
+  "success": true,
+  "code": "OTP_BATCH_GENERATED",
+  "data": {
+    "batchId": "example-batch-id",
+    "purpose": "LOGIN",
+    "count": 5,
+    "expiresAt": "example-expiration",
+    "codes": ["<one-time-code>"]
+  }
+}
+```
+
+For OTP login, call `POST /api/auth/login/otp` with
+`{"employeeId":"EMP1001","otp":"<unused-login-otp>"}`. For recovery, call
+`POST /api/auth/forgot-password/verify` with an unused `PASSWORD_RESET` code,
+then send its `data.authorizationToken` as the `token` in the existing
+`POST /api/auth/reset-password` request. The reset authorization is single-use
+and short-lived. OTP verification is limited to 10 LOGIN or 5 PASSWORD_RESET
+requests per employee identifier in a 15-minute window; the existing account
+lockout policy also applies to failed OTP checks.
+
 The login response does not expose a session ID. Obtain one only from
 `GET /api/sessions` after authorization.
 
@@ -1318,17 +1370,17 @@ For workflow approval, Gateway permits the stage-specific `REPORT_*` set while R
 | REPORTING-27 | `GET /api/workflows/{workflowId}` | r27 | WORKFLOW_READ | workflowId (path required): string<br>X-Correlation-Id (header): string | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | Read operation; No approved snapshot/renderer or business workflow fixtures; fail-closed |
 | LIVE-ADD-REPORTING-10 | `GET /api/workflows/{workflowId}/approval-history` | r34 | WORKFLOW_READ | workflowId (path required): string<br>X-Correlation-Id (header): string | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | Read operation; No approved snapshot/renderer or business workflow fixtures; fail-closed |
 | REPORTING-31 | `POST /api/workflows/{workflowId}/approve` | r31 | Stage-specific REPORT_* permission; Reporting checks exact stage and role | workflowId (path required): string<br>X-Correlation-Id (header): string<br>application/json: object | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data; No approved snapshot/renderer or business workflow fixtures; fail-closed |
-| REPORTING-29 | `POST /api/workflows/{workflowId}/assign` | r29 | WORKFLOW_ASSIGN | workflowId (path required): string<br>X-Correlation-Id (header): string<br>application/json: object | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data; No approved snapshot/renderer or business workflow fixtures; fail-closed |
+| REPORTING-29 | `POST /api/workflows/{workflowId}/assign` | r29 | WORKFLOW_ASSIGN | workflowId (path required): string<br>X-Correlation-Id (header): string<br>application/json: `{"assignedEmployeeId":"EMP1006"}` (optional individual assignment; stage role is fixed) | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | Senior Manager coordinator only; Identity verifies employee active status, role, permission and bank scope |
 | REPORTING-33 | `GET /api/workflows/{workflowId}/assignments` | r33 | WORKFLOW_READ | workflowId (path required): string<br>X-Correlation-Id (header): string | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | Read operation; No approved snapshot/renderer or business workflow fixtures; fail-closed |
 | LIVE-ADD-REPORTING-01 | `GET /api/workflows/{workflowId}/queries` | listQueries | WORKFLOW_READ | workflowId (path required): string<br>X-Correlation-Id (header): string | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | Read operation; No approved snapshot/renderer or business workflow fixtures; fail-closed |
 | LIVE-ADD-REPORTING-02 | `POST /api/workflows/{workflowId}/queries` | raiseQuery | REPORT_REGULATORY_REVIEW | workflowId (path required): string<br>X-Correlation-Id (header): string<br>application/json: object | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data; No approved snapshot/renderer or business workflow fixtures; fail-closed |
 | LIVE-ADD-REPORTING-07 | `POST /api/workflows/{workflowId}/queries/{queryId}/accept` | acceptQuery | REPORT_REGULATORY_REVIEW | workflowId (path required): string<br>queryId (path required): string<br>X-Correlation-Id (header): string<br>application/json: object | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data; No approved snapshot/renderer or business workflow fixtures; fail-closed |
-| LIVE-ADD-REPORTING-06 | `POST /api/workflows/{workflowId}/queries/{queryId}/assign` | assignQuery | QUERY_UPDATE | workflowId (path required): string<br>queryId (path required): string<br>X-Correlation-Id (header): string<br>application/json: object | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data; No approved snapshot/renderer or business workflow fixtures; fail-closed |
+| LIVE-ADD-REPORTING-06 | `POST /api/workflows/{workflowId}/queries/{queryId}/assign` | assignQuery | QUERY_UPDATE | workflowId (path required): string<br>queryId (path required): string<br>X-Correlation-Id (header): string<br>application/json: `{"assignedRole":"Risk Analyst","assignedEmployeeId":"EMP1006"}` | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | Senior Manager coordinator only; Identity verifies employee active status, role, permission and bank scope before assignment |
 | LIVE-ADD-REPORTING-09 | `GET /api/workflows/{workflowId}/queries/{queryId}/history` | queryHistory | WORKFLOW_READ | workflowId (path required): string<br>queryId (path required): string<br>X-Correlation-Id (header): string | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | Read operation; No approved snapshot/renderer or business workflow fixtures; fail-closed |
 | LIVE-ADD-REPORTING-05 | `POST /api/workflows/{workflowId}/queries/{queryId}/reopen` | reopenQuery | REPORT_REGULATORY_REVIEW | workflowId (path required): string<br>queryId (path required): string<br>X-Correlation-Id (header): string<br>application/json: object | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data; No approved snapshot/renderer or business workflow fixtures; fail-closed |
 | LIVE-ADD-REPORTING-04 | `POST /api/workflows/{workflowId}/queries/{queryId}/resolve` | resolveQuery | QUERY_UPDATE | workflowId (path required): string<br>queryId (path required): string<br>X-Correlation-Id (header): string<br>application/json: object | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data; No approved snapshot/renderer or business workflow fixtures; fail-closed |
 | LIVE-ADD-REPORTING-03 | `POST /api/workflows/{workflowId}/queries/{queryId}/responses` | respondToQuery | Delegated correction permission; Reporting checks assignee eligibility | workflowId (path required): string<br>queryId (path required): string<br>X-Correlation-Id (header): string<br>application/json: object | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data; No approved snapshot/renderer or business workflow fixtures; fail-closed |
-| REPORTING-30 | `POST /api/workflows/{workflowId}/reassign` | r30 | WORKFLOW_ASSIGN | workflowId (path required): string<br>X-Correlation-Id (header): string<br>application/json: object | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data; No approved snapshot/renderer or business workflow fixtures; fail-closed |
+| REPORTING-30 | `POST /api/workflows/{workflowId}/reassign` | r30 | WORKFLOW_ASSIGN | workflowId (path required): string<br>X-Correlation-Id (header): string<br>application/json: `{"assignedEmployeeId":"EMP1006"}` (optional individual assignment; stage role is fixed) | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | Senior Manager coordinator only; Identity verifies employee active status, role, permission and bank scope |
 | REPORTING-32 | `POST /api/workflows/{workflowId}/reject` | r32 | Stage-specific REPORT_* permission; Reporting checks exact stage and role | workflowId (path required): string<br>X-Correlation-Id (header): string<br>application/json: object | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data; No approved snapshot/renderer or business workflow fixtures; fail-closed |
 | REPORTING-37 | `GET /api/workflows/dashboard` | r37 | WORKFLOW_READ | X-Correlation-Id (header): string | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | Read operation; No approved snapshot/renderer or business workflow fixtures; fail-closed |
 | REPORTING-35 | `GET /api/workflow-stage-masters` | r35 | WORKFLOW_READ | X-Correlation-Id (header): string | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | Read operation |

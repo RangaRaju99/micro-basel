@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
 @Entity @Table(name="query_clarifications",schema="notification_schema")
-public class QueryClarification {
+public class QueryClarification extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="query_id",nullable=false) private Long queryId;
  @Column(name="request_text",nullable=false,columnDefinition="text") private String requestText;

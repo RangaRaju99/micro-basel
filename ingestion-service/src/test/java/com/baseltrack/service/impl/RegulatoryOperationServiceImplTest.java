@@ -43,7 +43,7 @@ class RegulatoryOperationServiceImplTest {
         assertTrue(result.isSuccess());
         ArgumentCaptor<RegulatoryRecord> captor = ArgumentCaptor.forClass(RegulatoryRecord.class);
         verify(repository).save(captor.capture());
-        assertEquals("admin", captor.getValue().getCreatedBy());
+        assertEquals("resources", captor.getValue().getResourceType());
         assertEquals("COMPLETED", captor.getValue().getStatus());
     }
 

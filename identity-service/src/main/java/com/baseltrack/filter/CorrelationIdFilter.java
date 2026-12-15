@@ -5,8 +5,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -19,9 +18,8 @@ import java.util.concurrent.TimeUnit;
 
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
+@Slf4j
 public class CorrelationIdFilter extends OncePerRequestFilter {
-    private static final Logger log = LoggerFactory.getLogger(CorrelationIdFilter.class);
-
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -43,18 +41,32 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
             return;
         }
 
-        log.debug("REQUEST_STARTED method={} path={}", request.getMethod(), safePath(request.getRequestURI()));
+        boolean logRequest = shouldLogRequest(request);
+        if (logRequest) {
+            log.debug("REQUEST_STARTED method={} path={}", request.getMethod(), safePath(request.getRequestURI()));
+        }
         try {
             chain.doFilter(request, response);
         } finally {
             try {
-                long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
-                log.info("REQUEST_COMPLETED method={} path={} status={} durationMs={}",
-                        request.getMethod(), safePath(request.getRequestURI()), response.getStatus(), durationMs);
+                if (logRequest) {
+                    long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
+                    log.info("REQUEST_COMPLETED method={} path={} status={} durationMs={}",
+                            request.getMethod(), safePath(request.getRequestURI()), response.getStatus(), durationMs);
+                }
             } finally {
                 restore(previous);
             }
         }
+    }
+
+    private static boolean shouldLogRequest(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return !path.equals("/actuator/health")
+                && !path.startsWith("/actuator/health/")
+                && !path.startsWith("/swagger-ui")
+                && !path.startsWith("/v3/api-docs")
+                && !path.equals("/favicon.ico");
     }
 
     private static String safePath(String rawPath) {

@@ -11,7 +11,7 @@ import java.time.Instant;
 
 @Entity
 @Table(name = "workflow_approval_history", schema = "reporting_schema")
-public class WorkflowApprovalHistory {
+public class WorkflowApprovalHistory extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -40,8 +40,7 @@ public class WorkflowApprovalHistory {
     @Column(length = 1000)
     private String remarks;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt = Instant.now();
+
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -61,5 +60,5 @@ public class WorkflowApprovalHistory {
     public void setTraceId(String traceId) { this.traceId = traceId; }
     public String getRemarks() { return remarks; }
     public void setRemarks(String remarks) { this.remarks = remarks; }
-    public Instant getCreatedAt() { return createdAt; }
+
 }

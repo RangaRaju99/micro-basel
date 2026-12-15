@@ -2,11 +2,10 @@ package com.baseltrack.client;
 import com.baseltrack.exception.DownstreamServiceException;
 import feign.Response;
 import feign.codec.ErrorDecoder;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class FeignErrorDecoder implements ErrorDecoder {
-    private static final Logger log = LoggerFactory.getLogger(FeignErrorDecoder.class);
 
     @Override
     public Exception decode(String methodKey, Response response) {

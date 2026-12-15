@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.*;
 @Entity @Table(name="calculation_runs",schema="calculation_schema")
-public class CalculationRun {
+public class CalculationRun extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="bank_id",nullable=false) private Long bankId;
  @Column(name="reporting_period",nullable=false) private LocalDate reportingPeriod;
@@ -14,7 +14,7 @@ public class CalculationRun {
  @Column(name="failure_details",columnDefinition="text") private String failureDetails;
  @Column(name="retry_count",nullable=false) private int retryCount;
  @Version private long version;
- @Column(name="created_at",nullable=false) private Instant createdAt=Instant.now();
+
  public Long getId(){return id;} public void setId(Long v){id=v;}
  public Long getBankId(){return bankId;} public void setBankId(Long v){bankId=v;}
  public LocalDate getReportingPeriod(){return reportingPeriod;} public void setReportingPeriod(LocalDate v){reportingPeriod=v;}
@@ -28,5 +28,5 @@ public class CalculationRun {
  public String getFailureDetails(){return failureDetails;} public void setFailureDetails(String v){failureDetails=v;}
  public int getRetryCount(){return retryCount;} public void setRetryCount(int v){retryCount=v;}
  public long getVersion(){return version;}
- public Instant getCreatedAt(){return createdAt;}
+
 }

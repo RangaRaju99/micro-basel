@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.*;
 @Entity @Table(name="reconciliation_runs",schema="reconciliation_schema")
-public class ReconciliationRun {
+public class ReconciliationRun extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="bank_id",nullable=false) private Long bankId;
  @Column(name="reporting_period",nullable=false) private LocalDate reportingPeriod;

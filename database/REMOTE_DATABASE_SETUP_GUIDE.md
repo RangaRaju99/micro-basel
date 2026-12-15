@@ -1,22 +1,23 @@
 # BaselTrack Remote Database Setup Guide
 
-This runbook prepares a remote development database from a company laptop that has Eclipse SQL Scrapbook, Java 17, and Maven, but does not have PostgreSQL or `psql` installed.
+This runbook prepares a remote development database from a company laptop that has Eclipse SQL Scrapbook, Java 21, and Maven, but does not have PostgreSQL or `psql` installed.
 
 Do not run the bootstrap against a production database. Do not place passwords in SQL files, command-line arguments, logs, or source control. The repository's existing local-only bootstrap remains unchanged.
 
 ## What was checked
 
-- The remote schema file is consolidated from all 25 SQL includes in the current `database/initialize-baseltrack.sql` entrypoint, preserving their order and excluding `psql` directives.
-- A static comparison found DDL for all 83 current Java entity tables.
+- The remote schema file is consolidated from all 25 SQL includes in the current `database/initialize-baseltrack.sql` entrypoint, preserving their order and excluding `psql` directives; it also contains the seven JPA auditing migration bodies.
+- A static comparison found DDL for all 85 current Java entity tables.
+- The current initializer includes the seven additive JPA auditing migrations; existing unknown audit metadata remains `NULL`.
 - Reporting workflow tables, current workflow columns, and their indexes are already present in the current Reporting table/index SQL. The proposal migration is not replayed because the current baseline contains its resulting structure; the five stage permissions are included through the current Identity reference-data SQL.
-- The database README contains an older historical count of 80 tables. The current entity/table comparison and the guarded development bootstrap use 83.
+- The database README contains an older historical count of 80 tables. The current entity/table comparison uses 85.
 - Employee provisioning uses a new JDBC-only bootstrap. The existing local seeder and local-only script are not changed or invoked.
 
 ## Files prepared
 
 | File | Purpose | Run it? |
 |---|---|---|
-| [`initialize-baseltrack-remote.sql`](./initialize-baseltrack-remote.sql) | Consolidated schemas, tables, current migrations, indexes, and mandatory reference data in one PostgreSQL transaction. | Run once in Eclipse against the intended development database. |
+| [`initialize-baseltrack-remote.sql`](./initialize-baseltrack-remote.sql) | Consolidated schemas, tables, current migrations, JPA auditing columns, indexes, and mandatory reference data in one PostgreSQL transaction. | Run once in Eclipse against the intended development database. |
 | [`verify-baseltrack-remote.sql`](./verify-baseltrack-remote.sql) | Read-only inventory and checks for schemas, tables, columns, indexes, constraints, grants, application permissions, demo employees/banks, and mappings. | Run in Eclipse after initialization and after authorized provisioning. |
 | [`initialize-development-access-remote.sql`](./initialize-development-access-remote.sql) | Fail-closed notice: direct SQL account provisioning is disabled because SQL Scrapbook must not handle cleartext passwords or supplied hashes. | **Do not run.** Use the JDBC command below. |
 | [`initialize-development-access-remote.ps1`](../scripts/initialize-development-access-remote.ps1) | Loads the private runtime environment and runs the separate Identity JDBC bootstrap in dry-run or explicit apply mode. | Run in PowerShell from the project root. |
@@ -34,7 +35,7 @@ PostgreSQL role creation and grants remain separate from schema initialization. 
    - Keep `DEVELOPMENT_USER_SEED_ENABLED=false`; the remote bootstrap does not enable the existing local seeder.
    - Set `DEFAULT_EMPLOYEE_PASSWORD` privately to a value that satisfies the password policy seeded in the database. Do not put it in a command or SQL file.
    - Keep the existing required BaselTrack runtime secret configured so `load-env.ps1` can prepare the Identity process environment.
-4. Ensure Java 17 and Maven are available on the laptop. The packaged Identity service already contains the PostgreSQL JDBC driver; a local PostgreSQL server and `psql` are not required.
+4. Ensure Java 21 and Maven are available on the laptop. The packaged Identity service already contains the PostgreSQL JDBC driver; a local PostgreSQL server and `psql` are not required.
 
 The development fixture is read from [`docs/proposals/development-access-proposal.json`](../docs/proposals/development-access-proposal.json). The remote runner verifies its pinned SHA-256 and uses its employee, bank, and role-permission fixture. It does not treat the proposal's historical local-only approval metadata as a remote authorization requirement or target restriction. The proposal contains synthetic `.invalid` emails. Its currency metadata is not persisted because the current Bank entity and table have no currency column.
 
@@ -50,13 +51,13 @@ The consolidated file includes the Reporting workflow tables and their current c
 
 ## Step 2: Verify the schema in Eclipse
 
-Run [`verify-baseltrack-remote.sql`](./verify-baseltrack-remote.sql) against the same connection. It begins a read-only transaction and does not select password hashes. It checks the expected 83 tables, per-table column counts and critical column names, 67 expected indexes, required primary/unique/foreign-key constraints, and demo provisioning mappings. It also prints full column, index, and constraint definitions for inspection.
+Run [`verify-baseltrack-remote.sql`](./verify-baseltrack-remote.sql) against the same connection. It begins a read-only transaction and does not select password hashes. It checks the expected 85 tables, per-table column counts, critical business columns, all JPA audit columns, 69 expected indexes, required primary/unique/foreign-key constraints, and demo provisioning mappings. It also prints full column, index, and constraint definitions for inspection.
 
 - The database identity and seven expected schemas.
 - Expected table presence and per-schema counts. These checks use PostgreSQL catalogs so objects remain visible even if the connected role lacks application grants.
-- The full current column inventory and explicit checks for expected per-table column counts and critical authentication, calculation, reconciliation, and Reporting workflow columns.
+- The full current column inventory and explicit checks for expected per-table column counts, critical authentication/calculation/reconciliation/Reporting workflow columns, and auditing columns.
 - Presence and owning table for each expected index; the actual index definitions are included in the output.
-- Required primary keys, fixture-critical unique constraints, and all 55 expected foreign-key relationships.
+- Required primary keys, fixture-critical unique constraints, and all 57 expected foreign-key relationships.
 - Exact active permission sets for the ten fixture roles, plus all active catalog permissions for Super Admin.
 - PostgreSQL grants visible to the connected database role, plus effective schema, table, and sequence privileges calculated with PostgreSQL `has_*_privilege` functions.
 - Active application permission records and role-permission mappings.
@@ -65,6 +66,10 @@ Run [`verify-baseltrack-remote.sql`](./verify-baseltrack-remote.sql) against the
 For object and fixture verification, connect with a read-capable database account. To evaluate the application's effective grants, connect to the database as the same role configured in `DB_USERNAME` and run the effective-privilege queries in the SQL file; their result is for `current_user`, including inherited grants. The employee and permission data queries also require `SELECT`, so use another account with that access if the application role has not yet been granted read access. The SQL file does not create missing objects or grant privileges.
 
 The verifier prints actual column types, complete index definitions, and constraint definitions, but its SQL pass/fail checks do not compare every column type, every index key/order/predicate, or every constraint action/check expression to an expected definition. The Identity bootstrap's Hibernate `ddl-auto=validate` checks mapped entity columns and types before provisioning; use the printed PostgreSQL definitions and the initializer for full index and constraint comparison. Effective privilege functions report the actual inherited/effective booleans for `current_user`; compare those results with the grant configuration for that application role.
+
+For an already-initialized database, apply [`identity/07-user-access-codes.sql`](./identity/07-user-access-codes.sql) once before deploying the OTP-enabled Identity Service. It is an additive transaction: it creates the OTP and hashed rate-limit tables and indexes and adds the dedicated `USER_ACCESS_CODE_MANAGE` permission for existing `ADMIN` and `Super Admin` roles. Do not rerun the full schema initializer against an established database just for this change. Ensure the actual Identity runtime role has `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on the two new tables plus sequence usage on the OTP table; [`03-grant-schema-permissions.sql`](./03-grant-schema-permissions.sql) shows the role-specific grant pattern.
+
+For an already-initialized database, apply each service's JPA auditing migration once before deploying that service: [`identity/08-jpa-auditing.sql`](./identity/08-jpa-auditing.sql), [`configuration/04-jpa-auditing.sql`](./configuration/04-jpa-auditing.sql), [`ingestion/03-jpa-auditing.sql`](./ingestion/03-jpa-auditing.sql), [`calculation/05-jpa-auditing.sql`](./calculation/05-jpa-auditing.sql), [`reconciliation/05-jpa-auditing.sql`](./reconciliation/05-jpa-auditing.sql), [`reporting/03-jpa-auditing.sql`](./reporting/03-jpa-auditing.sql), and [`notification/03-jpa-auditing.sql`](./notification/03-jpa-auditing.sql). The scripts only add missing nullable audit columns; they do not assign historical actors or alter existing values. A fresh database receives the same columns through the consolidated initializer.
 
 ## Step 3: Run the remote employee bootstrap in dry-run mode
 
@@ -143,5 +148,7 @@ Open `http://localhost:8080/swagger-ui/index.html`, select `identity-service`, a
 ## Once-only versus daily actions
 
 **Once per new remote development database:** create/configure the database account and grants as required; run the remote schema SQL in Eclipse; verify it; run employee bootstrap dry-run; run the confirmed JDBC apply; verify again.
+
+**For an existing database:** apply the Identity OTP migration if it has not already been applied, then apply the corresponding JPA auditing migration for each service before deploying the audited code; verify the schema afterward.
 
 **Daily:** start Eureka, start business services, check readiness, and use Swagger as needed. Do not rerun schema initialization or employee provisioning during daily startup.

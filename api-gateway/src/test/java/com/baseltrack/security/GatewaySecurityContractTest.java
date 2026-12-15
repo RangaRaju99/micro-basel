@@ -6,10 +6,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.cloud.gateway.route.RouteLocator;
+import org.springframework.cloud.gateway.route.Route;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.baseltrack.client.SessionVerificationClient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import org.springframework.web.server.WebFilterChain;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Base64;
@@ -87,23 +90,63 @@ class GatewaySecurityContractTest {
     @Test void serviceOpenApiDocumentIsPublicWithoutBearerToken() {
         String secret = Base64.getEncoder().encodeToString(
                 "01234567890123456789012345678901".getBytes());
+        TargetedInternalRequestSigner signer =
+                new TargetedInternalRequestSigner(secret, secret, secret, secret, secret, secret, secret);
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
                 new JwtService(secret, "baseltrack", "baseltrack-api"),
-                new TargetedInternalRequestSigner(secret, secret, secret, secret, secret, secret, secret),
+                signer,
                 mock(SessionVerificationClient.class),
                 new ObjectMapper(),
-                mock(RouteLocator.class));
-        MockServerWebExchange exchange = MockServerWebExchange.from(
-                MockServerHttpRequest.get("/identity-service/v3/api-docs"));
+                documentationRoute());
+        MockServerWebExchange exchangeWithUntrustedHeaders = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/identity-service/v3/api-docs")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer untrusted")
+                        .header("X-User-Id", "spoofed"));
         AtomicBoolean continued = new AtomicBoolean();
-        WebFilterChain chain = ignored -> {
+        WebFilterChain chain = forwarded -> {
             continued.set(true);
+            assertEquals("service:api-gateway",
+                    forwarded.getRequest().getHeaders().getFirst("X-User-Id"));
+            assertEquals("ROLE_SERVICE",
+                    forwarded.getRequest().getHeaders().getFirst("X-Roles"));
+            assertEquals("identity-service",
+                    forwarded.getRequest().getHeaders().getFirst("X-Internal-Target"));
+            assertFalse(forwarded.getRequest().getHeaders().containsHeader(HttpHeaders.AUTHORIZATION));
+            assertEquals(signer.sign("identity-service",
+                            "GET",
+                            "/v3/api-docs",
+                            null,
+                            "identity-service",
+                            "api-gateway",
+                            forwarded.getRequest().getHeaders().getFirst("X-Internal-Timestamp"),
+                            forwarded.getRequest().getHeaders().getFirst("X-Internal-Nonce"),
+                            "service:api-gateway",
+                            "api-gateway",
+                            "ROLE_SERVICE",
+                            "",
+                            "",
+                            "openapi",
+                            forwarded.getRequest().getHeaders().getFirst("X-Correlation-Id")),
+                    forwarded.getRequest().getHeaders().getFirst("X-Internal-Signature"));
             return Mono.empty();
         };
 
-        filter.filter(exchange, chain).block();
+        filter.filter(exchangeWithUntrustedHeaders, chain).block();
 
         assertTrue(continued.get());
-        assertNull(exchange.getResponse().getStatusCode());
+        assertNull(exchangeWithUntrustedHeaders.getResponse().getStatusCode());
+    }
+
+    private static RouteLocator documentationRoute() {
+        Route route = Route.async()
+                .id("identity-service-docs")
+                .uri("http://identity-service")
+                .asyncPredicate(exchange -> Mono.just(
+                        exchange.getRequest().getURI().getRawPath()
+                                .equals("/identity-service/v3/api-docs")))
+                .build();
+        RouteLocator routeLocator = mock(RouteLocator.class);
+        when(routeLocator.getRoutes()).thenReturn(Flux.just(route));
+        return routeLocator;
     }
 }

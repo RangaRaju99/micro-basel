@@ -5,6 +5,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -62,7 +63,17 @@ public class GatewayHeaderAuthenticationFilter extends OncePerRequestFilter {
             authorities.addAll(permissionAuthorities);
             SecurityContextHolder.getContext().setAuthentication(
                     new UsernamePasswordAuthenticationToken(principal, null, authorities));
-            chain.doFilter(request, response);
+            String previousEmployeeId = MDC.get("employeeId");
+            try {
+                setEmployeeContext(principal);
+                chain.doFilter(request, response);
+            } finally {
+                if (previousEmployeeId == null) {
+                    MDC.remove("employeeId");
+                } else {
+                    MDC.put("employeeId", previousEmployeeId);
+                }
+            }
         } catch (IllegalArgumentException exception) {
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid internal request");
         } finally {
@@ -70,10 +81,20 @@ public class GatewayHeaderAuthenticationFilter extends OncePerRequestFilter {
         }
     }
 
+    private static void setEmployeeContext(GatewayPrincipal principal) {
+        if (principal.userId() != null
+                && principal.userId().startsWith("service:")
+                && principal.roles().contains("ROLE_SERVICE")) {
+            MDC.remove("employeeId");
+            return;
+        }
+        String userId = principal.userId();
+        MDC.put("employeeId", userId != null && userId.matches("[A-Za-z0-9._:-]{1,128}")
+                ? userId : "unknown");
+    }
+
     private static boolean isPublic(String path) {
-        return path.startsWith("/actuator/")
-                || path.startsWith("/v3/api-docs")
-                || path.startsWith("/swagger-ui");
+        return path.startsWith("/actuator/");
     }
 
     private static String required(HttpServletRequest request, String header) {

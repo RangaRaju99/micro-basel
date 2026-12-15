@@ -23,7 +23,7 @@ class IdentityEmployeeEligibilityProviderTest {
     void acceptsEligibleEmployee() {
         IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse data =
                 new IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse(
-                        true, "ELIGIBLE", "EMP1006", "Risk Analyst", "Eligible");
+                        true, "ELIGIBLE", "EMP1006", "Risk Analyst", "Eligible", 106L);
         when(client.check(org.mockito.ArgumentMatchers.any())).thenReturn(
                 new ApiResponse<>(true, "ok", "OPERATION_COMPLETED", data, null, 200, null, null, null));
 
@@ -61,7 +61,7 @@ class IdentityEmployeeEligibilityProviderTest {
     void retriesTransientIdentityFailureAndReturnsEligibility() {
         IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse data =
                 new IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse(
-                        true, "ELIGIBLE", "EMP1006", "Risk Analyst", "Eligible");
+                        true, "ELIGIBLE", "EMP1006", "Risk Analyst", "Eligible", 106L);
         when(client.check(org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new DownstreamServiceException("unavailable", 503))
                 .thenReturn(new ApiResponse<>(true, "ok", "OPERATION_COMPLETED", data,
@@ -77,6 +77,38 @@ class IdentityEmployeeEligibilityProviderTest {
                 provider(retry).check("EMP1006", 1L, "Risk Analyst", "CALCULATION_READ", "Calculation review");
 
         assertTrue(result.eligible());
+    }
+
+    @Test
+    void rejectsEligibleIdentityResponseWithoutNumericUserId() {
+        IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse data =
+                new IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse(
+                        true, "ELIGIBLE", "EMP1006", "Risk Analyst", "Eligible", null);
+        when(client.check(org.mockito.ArgumentMatchers.any())).thenReturn(
+                new ApiResponse<>(true, "ok", "OPERATION_COMPLETED", data, null, 200, null, null, null));
+
+        IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse result =
+                provider(noRetry()).check(
+                        "EMP1006", 1L, "Risk Analyst", "CALCULATION_READ", "Calculation review");
+
+        assertFalse(result.eligible());
+        assertTrue(result.reason().contains("MISSING_USER_ID"));
+    }
+
+    @Test
+    void rejectsEligibleResponseForDifferentEmployeeOrRole() {
+        IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse data =
+                new IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse(
+                        true, "ELIGIBLE", "EMP9999", "Risk Analyst", "Eligible", 999L);
+        when(client.check(org.mockito.ArgumentMatchers.any())).thenReturn(
+                new ApiResponse<>(true, "ok", "OPERATION_COMPLETED", data, null, 200, null, null, null));
+
+        IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse result =
+                provider(noRetry()).check(
+                        "EMP1006", 1L, "Risk Analyst", "CALCULATION_READ", "Calculation review");
+
+        assertFalse(result.eligible());
+        assertTrue(result.reason().contains("INCONSISTENT_IDENTITY"));
     }
 
     private IdentityEmployeeEligibilityProvider provider(Retry retry) {

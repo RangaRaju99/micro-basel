@@ -152,7 +152,7 @@ class CalculationWorkflowServicesTest {
         ArgumentCaptor<CalculationBatch> batchCaptor = ArgumentCaptor.forClass(CalculationBatch.class);
         verify(batches).save(batchCaptor.capture());
         assertEquals(7L, batchCaptor.getValue().getBankId());
-        assertEquals(42L, batchCaptor.getValue().getCreatedBy());
+        assertEquals(42L, batchCaptor.getValue().getCreatedByUserId());
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<CalculationBatchModule>> moduleCaptor = ArgumentCaptor.forClass(List.class);
         verify(batchModules).saveAll(moduleCaptor.capture());

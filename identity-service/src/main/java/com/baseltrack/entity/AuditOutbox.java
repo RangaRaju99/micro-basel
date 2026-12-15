@@ -1,7 +1,7 @@
 package com.baseltrack.entity;
 import jakarta.persistence.*; import java.time.Instant; import java.util.UUID;
 @Entity @Table(name="audit_outbox",schema="identity_schema")
-public class AuditOutbox {
+public class AuditOutbox extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="event_id",nullable=false,unique=true) private UUID eventId=UUID.randomUUID();
  @Column(name="actor_user_id") private Long actorUserId;
@@ -10,7 +10,7 @@ public class AuditOutbox {
  @Column(name="entity_name",nullable=false,length=150) private String entityName;
  @Column(name="entity_id",nullable=false,length=150) private String entityId;
  @Column(name="trace_id",length=128) private String traceId;
- @Column(name="created_at",nullable=false) private Instant createdAt=Instant.now();
+
  @Column(nullable=false) private String status="PENDING";
   @Column(name="attempt_count",nullable=false) private int attemptCount;
   @Column(name="next_attempt_at",nullable=false) private Instant nextAttemptAt=Instant.now();

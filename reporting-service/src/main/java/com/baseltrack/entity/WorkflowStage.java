@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*;
 @Entity @Table(name="workflow_stages",schema="reporting_schema",uniqueConstraints=@UniqueConstraint(columnNames={"workflow_id","stage_code"}))
-public class WorkflowStage {
+public class WorkflowStage extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="workflow_id",nullable=false) private Long workflowId;
  @Column(name="stage_code",nullable=false,length=100) private String stageCode;

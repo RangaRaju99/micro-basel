@@ -44,8 +44,11 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers(HttpMethod.POST,
                                 "/api/auth/login",
+                                "/api/auth/login/password",
+                                "/api/auth/login/otp",
                                 "/api/auth/refresh-token",
                                 "/api/auth/forgot-password",
+                                "/api/auth/forgot-password/verify",
                                 "/api/auth/reset-password/validate",
                                 "/api/auth/reset-password").permitAll()
                         .pathMatchers("/actuator/health", "/actuator/health/**", "/swagger-ui.html",

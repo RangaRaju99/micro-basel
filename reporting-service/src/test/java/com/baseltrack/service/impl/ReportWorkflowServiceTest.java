@@ -1,6 +1,8 @@
 package com.baseltrack.service.impl;
 
 import com.baseltrack.entity.*;
+import com.baseltrack.client.IdentityEmployeeEligibilityClient;
+import com.baseltrack.client.IdentityEmployeeEligibilityProvider;
 import com.baseltrack.exception.BankAccessDeniedException;
 import com.baseltrack.exception.InvalidRequestException;
 import com.baseltrack.exception.InvalidStateException;
@@ -39,6 +41,7 @@ class ReportWorkflowServiceTest {
     @Mock WorkflowAssignmentHistoryRepository assignmentHistory;
     @Mock WorkflowQueryRepository queries;
     @Mock WorkflowQueryHistoryRepository queryHistory;
+    @Mock IdentityEmployeeEligibilityProvider employeeEligibility;
 
     @AfterEach
     void clearSecurityContext() {
@@ -476,6 +479,35 @@ class ReportWorkflowServiceTest {
     }
 
     @Test
+    void seniorManagerCanAssignStageToIdentityVerifiedEmployee() {
+        ReportWorkflowService service = service();
+        WorkflowInstance workflow = workflow(41L, 7L, 3, 100L);
+        RegulatoryReport report = report(7L, 2L, 3, 100L);
+        WorkflowStage risk = stage(81L, 41L, "RISK_REVIEW", "PENDING");
+        assign(workflow, report, risk);
+        when(assignments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(employeeEligibility.check("EMP1006", 2L, "Risk Analyst",
+                "REPORT_RISK_REVIEW", "REPORT_WORKFLOW_STAGE_ASSIGNMENT"))
+                .thenReturn(new IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse(
+                        true, "ELIGIBLE", "EMP1006", "Risk Analyst", "Eligible", 206L));
+        authenticate(300L, "Senior Manager", "WORKFLOW_ASSIGN");
+
+        Map<String, Object> result = service.execute(
+                "POST",
+                "/api/workflows/41/assign",
+                Map.of("workflowId", "41"),
+                Map.of("assignedEmployeeId", "EMP1006"),
+                List.of(2L),
+                "trace-stage-assign");
+
+        WorkflowAssignment saved = (WorkflowAssignment) result.get("assignment");
+        assertEquals(206L, saved.getAssignedUserId());
+        assertEquals("Risk Analyst", saved.getAssignedRole());
+        verify(employeeEligibility).check("EMP1006", 2L, "Risk Analyst",
+                "REPORT_RISK_REVIEW", "REPORT_WORKFLOW_STAGE_ASSIGNMENT");
+    }
+
+    @Test
     void regulatoryReviewerCanRaiseAQueryDuringPostSubmissionReview() {
         ReportWorkflowService service = service();
         WorkflowInstance workflow = workflow(41L, 7L, 3, 100L);
@@ -508,6 +540,68 @@ class ReportWorkflowServiceTest {
                 ArgumentCaptor.forClass(WorkflowQueryHistory.class);
         verify(queryHistory).save(saved.capture());
         assertEquals("QUERY_RAISED", saved.getValue().getAction());
+    }
+
+    @Test
+    void seniorManagerCanAssignQueryOnlyToIdentityVerifiedDelegate() {
+        ReportWorkflowService service = service();
+        WorkflowInstance workflow = workflow(41L, 7L, 3, 100L);
+        RegulatoryReport report = submittedReport();
+        assign(workflow, report, postSubmissionStages().toArray(WorkflowStage[]::new));
+        when(reports.findById(7L)).thenReturn(Optional.of(report));
+        WorkflowQuery query = workflowQuery(91L, 41L, 3, "OPEN");
+        query.setRaisedByUserId(300L);
+        when(queries.findByIdForUpdate(91L)).thenReturn(Optional.of(query));
+        when(queries.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(employeeEligibility.check("EMP1007", 2L, "Finance Approver",
+                "CALCULATION_APPROVE", "REPORT_QUERY_DELEGATION"))
+                .thenReturn(new IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse(
+                        true, "ELIGIBLE", "EMP1007", "Finance Approver", "Eligible", 207L));
+        authenticate(205L, "Senior Manager", "QUERY_UPDATE");
+
+        Map<String, Object> result = service.execute(
+                "POST",
+                "/api/workflows/41/queries/91/assign",
+                Map.of("workflowId", "41", "queryId", "91"),
+                Map.of("assignedRole", "Finance Approver", "assignedEmployeeId", "EMP1007"),
+                List.of(2L),
+                "trace-query-assign");
+
+        assertEquals(query, result.get("query"));
+        assertEquals("ASSIGNED", query.getStatus());
+        assertEquals("Finance Approver", query.getAssignedRole());
+        assertEquals(207L, query.getAssignedUserId());
+        verify(employeeEligibility).check("EMP1007", 2L, "Finance Approver",
+                "CALCULATION_APPROVE", "REPORT_QUERY_DELEGATION");
+        verify(queryHistory).save(any(WorkflowQueryHistory.class));
+    }
+
+    @Test
+    void queryAssignmentFailsClosedWhenIdentityRejectsTheDelegate() {
+        ReportWorkflowService service = service();
+        WorkflowInstance workflow = workflow(41L, 7L, 3, 100L);
+        RegulatoryReport report = submittedReport();
+        assign(workflow, report, postSubmissionStages().toArray(WorkflowStage[]::new));
+        when(reports.findById(7L)).thenReturn(Optional.of(report));
+        WorkflowQuery query = workflowQuery(91L, 41L, 3, "OPEN");
+        when(queries.findByIdForUpdate(91L)).thenReturn(Optional.of(query));
+        when(employeeEligibility.check("EMP9999", 2L, "Risk Analyst",
+                "CALCULATION_EXECUTE", "REPORT_QUERY_DELEGATION"))
+                .thenReturn(new IdentityEmployeeEligibilityClient.EmployeeEligibilityResponse(
+                        false, "BLOCKED", "EMP9999", "Risk Analyst", "EMPLOYEE_NOT_FOUND", null));
+        authenticate(205L, "Senior Manager", "QUERY_UPDATE");
+
+        assertThrows(AccessDeniedException.class, () -> service.execute(
+                "POST",
+                "/api/workflows/41/queries/91/assign",
+                Map.of("workflowId", "41", "queryId", "91"),
+                Map.of("assignedRole", "Risk Analyst", "assignedEmployeeId", "EMP9999"),
+                List.of(2L),
+                "trace-query-assign-denied"));
+
+        assertEquals("OPEN", query.getStatus());
+        org.mockito.Mockito.verify(queries, org.mockito.Mockito.never()).save(any());
+        org.mockito.Mockito.verify(queryHistory, org.mockito.Mockito.never()).save(any());
     }
 
     @Test
@@ -612,7 +706,7 @@ class ReportWorkflowServiceTest {
     private ReportWorkflowService service() {
         return new ReportWorkflowService(
                 reports, workflows, stages, assignments, approvalHistory,
-                assignmentHistory, queries, queryHistory);
+                assignmentHistory, queries, queryHistory, employeeEligibility);
     }
 
     private void assign(

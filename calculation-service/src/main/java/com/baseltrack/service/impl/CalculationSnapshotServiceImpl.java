@@ -87,7 +87,7 @@ public class CalculationSnapshotServiceImpl implements CalculationSnapshotServic
         snapshot.setCalculationRunId(run.getId());
         snapshot.setSnapshotReference(UUID.randomUUID().toString());
         snapshot.setContentHash(sha256(canonical));
-        snapshot.setCreatedBy(actorId);
+        snapshot.setCreatedByUserId(actorId);
         CalculationSnapshot saved = snapshots.save(snapshot);
         execution.recordHistory(
                 run.getId(), "SNAPSHOT_CREATED", actorId, saved.getSnapshotReference(),

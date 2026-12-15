@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity @Table(name="users", schema="identity_schema")
-public class User {
+public class User extends BaseEntity {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
     @Column(nullable=false, unique=true, length=100) private String username;
     @Column(nullable=false, unique=true) private String email;
@@ -18,8 +18,8 @@ public class User {
     @Column(name="password_changed_at") private Instant passwordChangedAt;
     @Column(name="password_expires_at") private Instant passwordExpiresAt;
     @Column(name="last_login_at") private Instant lastLoginAt;
-    @Column(name="created_at", nullable=false) private Instant createdAt=Instant.now();
-    @Column(name="updated_at", nullable=false) private Instant updatedAt=Instant.now();
+
+
     @Version private long version;
     public Long getId(){return id;} public void setId(Long value){id=value;} public String getUsername(){return username;} public void setUsername(String v){username=v;}
     public String getEmail(){return email;} public void setEmail(String v){email=v;}
@@ -33,5 +33,5 @@ public class User {
     public Instant getPasswordChangedAt(){return passwordChangedAt;} public void setPasswordChangedAt(Instant v){passwordChangedAt=v;}
     public Instant getPasswordExpiresAt(){return passwordExpiresAt;} public void setPasswordExpiresAt(Instant v){passwordExpiresAt=v;}
     public Instant getLastLoginAt(){return lastLoginAt;} public void setLastLoginAt(Instant v){lastLoginAt=v;}
-    public Instant getCreatedAt(){return createdAt;} public Instant getUpdatedAt(){return updatedAt;} public void setUpdatedAt(Instant v){updatedAt=v;}
+
 }

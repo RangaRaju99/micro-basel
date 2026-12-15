@@ -162,17 +162,24 @@ class JwtAuthenticationFilterSessionTest {
     }
 
     @Test
-    void publicLoginContinuesWithoutAuthenticationAndRemovesSpoofedIdentity() {
+    void publicLoginIsSignedForIdentityAndRemovesUntrustedHeaders() {
         SessionVerificationClient verification = mock(SessionVerificationClient.class);
         JwtAuthenticationFilter filter = filter(verification, matchingRoutes());
         MockServerWebExchange exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.post("/api/auth/login")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer untrusted")
                         .header(HeaderConstants.USER_ID, "spoofed"));
         AtomicBoolean continued = new AtomicBoolean();
 
         filter.filter(exchange, current -> {
             continued.set(true);
-            assertFalse(current.getRequest().getHeaders().containsHeader(HeaderConstants.USER_ID));
+            assertFalse(current.getRequest().getHeaders().containsHeader(HttpHeaders.AUTHORIZATION));
+            assertEquals("service:api-gateway",
+                    current.getRequest().getHeaders().getFirst(HeaderConstants.USER_ID));
+            assertEquals("ROLE_SERVICE",
+                    current.getRequest().getHeaders().getFirst(HeaderConstants.ROLES));
+            assertEquals("identity-service",
+                    current.getRequest().getHeaders().getFirst(HeaderConstants.INTERNAL_TARGET));
             return Mono.empty();
         }).block();
 
@@ -213,7 +220,8 @@ class JwtAuthenticationFilterSessionTest {
                 .id("identity-service")
                 .uri("http://localhost")
                 .asyncPredicate(exchange -> Mono.just(
-                        exchange.getRequest().getURI().getRawPath().startsWith("/api/users")))
+                        exchange.getRequest().getURI().getRawPath().startsWith("/api/users")
+                                || exchange.getRequest().getURI().getRawPath().startsWith("/api/auth")))
                 .build();
         RouteLocator routeLocator = mock(RouteLocator.class);
         when(routeLocator.getRoutes()).thenReturn(Flux.just(route));

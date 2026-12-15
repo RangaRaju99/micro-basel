@@ -29,8 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import javax.sql.DataSource;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -47,8 +46,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 @Profile("remote-development-bootstrap")
 @ConditionalOnProperty(name = "app.remote-development.bootstrap.enabled", havingValue = "true")
+@Slf4j
 public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
-    private static final Logger log = LoggerFactory.getLogger(RemoteDevelopmentAccessBootstrap.class);
     private static final String SUPER_ADMIN = "Super Admin";
     private static final String EXPECTED_PROPOSAL_SHA256 =
             "FE2F7C25FD575983CD8DCC2131A9392BBCF18AF9A2306FCD4C3C3A432247297A";

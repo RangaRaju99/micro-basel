@@ -1,7 +1,7 @@
 package com.baseltrack.entity;
 import jakarta.persistence.*; import java.time.Instant;
 @Entity @Table(name="password_history",schema="identity_schema")
-public class PasswordHistory {
+public class PasswordHistory extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="user_id",nullable=false) private Long userId;
  @Column(name="password_hash",nullable=false) private String passwordHash;

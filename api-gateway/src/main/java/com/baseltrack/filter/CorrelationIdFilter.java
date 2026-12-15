@@ -1,8 +1,7 @@
 package com.baseltrack.filter;
 
 import com.baseltrack.util.HeaderConstants;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -17,14 +16,14 @@ import java.util.concurrent.TimeUnit;
 
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
+@Slf4j
 public class CorrelationIdFilter implements WebFilter {
-    private static final Logger log = LoggerFactory.getLogger(CorrelationIdFilter.class);
-
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         String supplied = exchange.getRequest().getHeaders().getFirst(HeaderConstants.CORRELATION_ID);
         String traceId = valid(supplied) ? supplied : UUID.randomUUID().toString();
         long startedAt = System.nanoTime();
+        boolean logRequest = shouldLogRequest(exchange.getRequest().getURI().getRawPath());
         exchange.getResponse().getHeaders().set(HeaderConstants.CORRELATION_ID, traceId);
 
         if (supplied != null && !valid(supplied)) {
@@ -37,16 +36,28 @@ public class CorrelationIdFilter implements WebFilter {
 
         ServerWebExchange mutated = exchange.mutate().request(request ->
                 request.headers(headers -> headers.set(HeaderConstants.CORRELATION_ID, traceId))).build();
-        logWithTrace(traceId, () -> log.debug("REQUEST_STARTED method={} path={}",
-                exchange.getRequest().getMethod(), safePath(exchange.getRequest().getURI().getRawPath())));
+        if (logRequest) {
+            logWithTrace(traceId, () -> log.debug("REQUEST_STARTED method={} path={}",
+                    exchange.getRequest().getMethod(), safePath(exchange.getRequest().getURI().getRawPath())));
+        }
 
-        return chain.filter(mutated)
-                .contextWrite(context -> context.put("traceId", traceId))
-                .doFinally(signal -> logWithTrace(traceId, () -> log.info(
-                        "REQUEST_COMPLETED method={} path={} status={} durationMs={}",
-                        exchange.getRequest().getMethod(), safePath(exchange.getRequest().getURI().getRawPath()),
-                        exchange.getResponse().getStatusCode(),
-                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt))));
+        Mono<Void> result = chain.filter(mutated).contextWrite(context -> context.put("traceId", traceId));
+        if (!logRequest) {
+            return result;
+        }
+        return result.doFinally(signal -> logWithTrace(traceId, () -> log.info(
+                "REQUEST_COMPLETED method={} path={} status={} durationMs={}",
+                exchange.getRequest().getMethod(), safePath(exchange.getRequest().getURI().getRawPath()),
+                exchange.getResponse().getStatusCode(),
+                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt))));
+    }
+
+    private static boolean shouldLogRequest(String path) {
+        return !path.equals("/actuator/health")
+                && !path.startsWith("/actuator/health/")
+                && !path.startsWith("/swagger-ui")
+                && !path.startsWith("/v3/api-docs")
+                && !path.equals("/favicon.ico");
     }
 
     private static boolean valid(String value) {

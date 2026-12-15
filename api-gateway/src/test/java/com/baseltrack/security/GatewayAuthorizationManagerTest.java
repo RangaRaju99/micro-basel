@@ -31,6 +31,16 @@ class GatewayAuthorizationManagerTest {
     }
 
     @Test
+    void otpManagementRequiresDedicatedPermission() {
+        assertPermissionRequired("POST", "/api/auth/admin/otp/generate",
+                "USER_ACCESS_CODE_MANAGE", "USER_UPDATE");
+        assertPermissionRequired("GET", "/api/auth/admin/otp/status/EMP1001",
+                "USER_ACCESS_CODE_MANAGE", "USER_READ");
+        assertPermissionRequired("POST", "/api/auth/admin/otp/revoke",
+                "USER_ACCESS_CODE_MANAGE", "USER_UPDATE");
+    }
+
+    @Test
     void deniesMissingPermission() {
         MockServerWebExchange exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.method(HttpMethod.POST, "/api/users"));

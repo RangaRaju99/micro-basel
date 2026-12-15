@@ -11,7 +11,7 @@ import java.time.Instant;
 
 @Entity
 @Table(name = "workflow_instances", schema = "reporting_schema")
-public class WorkflowInstance {
+public class WorkflowInstance extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -28,8 +28,7 @@ public class WorkflowInstance {
     @Column(nullable = false)
     private String status = "PENDING";
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt = Instant.now();
+
 
     @Column(name = "completed_at")
     private Instant completedAt;
@@ -44,7 +43,7 @@ public class WorkflowInstance {
     public void setCreatedByUserId(Long createdByUserId) { this.createdByUserId = createdByUserId; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
-    public Instant getCreatedAt() { return createdAt; }
+
     public Instant getCompletedAt() { return completedAt; }
     public void setCompletedAt(Instant completedAt) { this.completedAt = completedAt; }
 }

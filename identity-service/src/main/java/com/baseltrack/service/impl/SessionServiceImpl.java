@@ -18,10 +18,10 @@ import java.time.Instant;import java.util.*;
    return blocked(request.employeeId(),context.role(),"PERMISSION_NOT_ELIGIBLE");
   if(!context.bankIds().contains(String.valueOf(request.bankId())))
    return blocked(request.employeeId(),context.role(),"BANK_NOT_ELIGIBLE");
-  return new EmployeeEligibilityResponse(true,"ELIGIBLE",request.employeeId(),context.role(),"Employee is eligible for "+request.operation());
+  return new EmployeeEligibilityResponse(true,"ELIGIBLE",request.employeeId(),context.role(),"Employee is eligible for "+request.operation(),user.getId());
  }
  private static EmployeeEligibilityResponse blocked(String employeeId,String role,String reason){
-  return new EmployeeEligibilityResponse(false,"BLOCKED",employeeId,role,reason);
+  return new EmployeeEligibilityResponse(false,"BLOCKED",employeeId,role,reason,null);
  }
  private static GatewayPrincipal principal(){var auth=SecurityContextHolder.getContext().getAuthentication();if(auth==null||!(auth.getPrincipal()instanceof GatewayPrincipal p))throw new InvalidCredentialsException("Authenticated principal is unavailable");return p;}
 }

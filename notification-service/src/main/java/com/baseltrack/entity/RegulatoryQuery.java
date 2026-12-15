@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.*;
 @Entity @Table(name="regulatory_queries",schema="notification_schema")
-public class RegulatoryQuery {
+public class RegulatoryQuery extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(nullable=false,length=250) private String title;
  @Column(nullable=false,columnDefinition="text") private String description;
@@ -11,8 +11,8 @@ public class RegulatoryQuery {
  @Column(name="assigned_user_id") private Long assignedUserId;
  @Column(name="due_date") private LocalDate dueDate;
  @Column(nullable=false) private String status="OPEN";
- @Column(name="created_at",nullable=false) private Instant createdAt=Instant.now();
- @Column(name="updated_at",nullable=false) private Instant updatedAt=Instant.now();
+
+
  @Column(name="closed_at") private Instant closedAt;
  @Version private long version;
  public Long getId(){return id;} public void setId(Long v){id=v;}
@@ -25,7 +25,7 @@ public class RegulatoryQuery {
  public Long getAssignedUserId(){return assignedUserId;} public void setAssignedUserId(Long v){assignedUserId=v;}
  public LocalDate getDueDate(){return dueDate;} public void setDueDate(LocalDate v){dueDate=v;}
  public String getStatus(){return status;} public void setStatus(String v){status=v;}
- public Instant getUpdatedAt(){return updatedAt;} public void setUpdatedAt(Instant v){updatedAt=v;}
+
  public Instant getClosedAt(){return closedAt;} public void setClosedAt(Instant v){closedAt=v;}
- public Instant getCreatedAt(){return createdAt;}
+
 }

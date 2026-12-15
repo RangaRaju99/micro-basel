@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
 @Entity @Table(name="calculation_history",schema="calculation_schema")
-public class CalculationHistory {
+public class CalculationHistory extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="calculation_run_id",nullable=false) private Long calculationRunId;
  @Column(nullable=false,length=100) private String action;
@@ -9,7 +9,7 @@ public class CalculationHistory {
  @Column(name="previous_status",length=30) private String previousStatus;
  @Column(name="new_status",length=30) private String newStatus;
  @Column(name="correlation_id",length=128) private String correlationId;
- @Column(name="created_at",nullable=false) private Instant createdAt=Instant.now();
+
  public Long getId(){return id;} public void setId(Long v){id=v;}
  public Long getCalculationRunId(){return calculationRunId;} public void setCalculationRunId(Long v){calculationRunId=v;}
  public String getAction(){return action;} public void setAction(String v){action=v;}
@@ -18,5 +18,5 @@ public class CalculationHistory {
  public String getPreviousStatus(){return previousStatus;} public void setPreviousStatus(String v){previousStatus=v;}
  public String getNewStatus(){return newStatus;} public void setNewStatus(String v){newStatus=v;}
  public String getCorrelationId(){return correlationId;} public void setCorrelationId(String v){correlationId=v;}
- public Instant getCreatedAt(){return createdAt;}
+
 }

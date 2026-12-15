@@ -2,8 +2,7 @@ package com.baseltrack.exception;
 
 import com.baseltrack.response.ApiResponse;
 import com.baseltrack.util.ResponseUtil;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -27,8 +26,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
- private static final Logger log=LoggerFactory.getLogger(GlobalExceptionHandler.class);
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiResponse<Void>> notFound(ResourceNotFoundException e) {
         return error(e.getMessage(), "RESOURCE_NOT_FOUND", HttpStatus.NOT_FOUND, null);
@@ -162,6 +161,7 @@ public class GlobalExceptionHandler {
     }
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> unexpected(Exception e) {
+        log.error("UNEXPECTED_FAILURE", e);
         return error("Something went wrong. Please try again later.", "INTERNAL_SERVER_ERROR",
                 HttpStatus.INTERNAL_SERVER_ERROR, null);
     }

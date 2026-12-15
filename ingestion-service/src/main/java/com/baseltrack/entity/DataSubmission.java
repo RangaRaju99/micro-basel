@@ -2,7 +2,7 @@ package com.baseltrack.entity;
 import jakarta.persistence.*;
 import java.time.*;
 @Entity @Table(name="data_submissions",schema="ingestion_schema")
-public class DataSubmission {
+public class DataSubmission extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="bank_id",nullable=false) private Long bankId;
  @Column(name="data_feed_id",nullable=false) private Long dataFeedId;
@@ -18,8 +18,8 @@ public class DataSubmission {
  @Column(name="malware_scan_status",nullable=false) private String malwareScanStatus="UNVERIFIED";
  @Column(name="record_count") private Integer recordCount;
  @Column(name="retry_count",nullable=false) private int retryCount;
- @Column(name="created_at",nullable=false) private Instant createdAt=Instant.now();
- @Column(name="updated_at",nullable=false) private Instant updatedAt=Instant.now();
+
+
  public Long getId(){return id;} public void setId(Long v){id=v;}
  public Long getBankId(){return bankId;} public void setBankId(Long v){bankId=v;}
  public Long getDataFeedId(){return dataFeedId;} public void setDataFeedId(Long v){dataFeedId=v;}
@@ -35,5 +35,5 @@ public class DataSubmission {
  public String getMalwareScanStatus(){return malwareScanStatus;} public void setMalwareScanStatus(String v){malwareScanStatus=v;}
  public Integer getRecordCount(){return recordCount;} public void setRecordCount(Integer v){recordCount=v;}
  public int getRetryCount(){return retryCount;} public void setRetryCount(int v){retryCount=v;}
- public Instant getCreatedAt(){return createdAt;} public Instant getUpdatedAt(){return updatedAt;} public void setUpdatedAt(Instant v){updatedAt=v;}
+
 }

@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.math.BigDecimal;
 @Entity @Table(name="capital_results",schema="calculation_schema")
-public class CapitalResult {
+public class CapitalResult extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="calculation_run_id",nullable=false) private Long calculationRunId;
  @Column(name="tier1_capital",precision=38,scale=12) private BigDecimal tier1Capital;

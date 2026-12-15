@@ -43,8 +43,7 @@ function Set-BaselTrackEnvironment {
         "EUREKA_USERNAME", "EUREKA_PASSWORD", "DEVELOPMENT_USER_SEED_ENABLED",
         "DEFAULT_EMPLOYEE_PASSWORD", "DEVELOPMENT_EMPLOYEES_JSON",
         "DEVELOPMENT_ROLE_PERMISSIONS_JSON", "DEVELOPMENT_BANKS_JSON",
-        "DEVELOPMENT_USER_SEED_DRY_RUN", "MAIL_ENABLED", "MAIL_USERNAME",
-        "MAIL_PASSWORD", "PASSWORD_RESET_URL", "PASSWORD_RESET_EXPIRATION",
+        "DEVELOPMENT_USER_SEED_DRY_RUN", "PASSWORD_RESET_EXPIRATION",
         "SESSION_ABSOLUTE_LIFETIME", "JWT_REFRESH_EXPIRATION", "OUTBOX_ENABLED",
         "OUTBOX_POLL_INTERVAL_MS", "OUTBOX_BATCH_SIZE"
     )
@@ -128,10 +127,6 @@ function Set-BaselTrackEnvironment {
             $TargetService -notin @("identity-service", "compose")) {
             continue
         }
-        if ($name -match '^MAIL_(USERNAME|PASSWORD|ENABLED)$' -and
-            $TargetService -notin @("identity-service", "compose")) {
-            continue
-        }
         if ($name -match '^OUTBOX_' -and $TargetService -notin @("identity-service", "compose")) {
             continue
         }
@@ -139,7 +134,7 @@ function Set-BaselTrackEnvironment {
             $TargetService -notin @("api-gateway", "identity-service", "compose")) {
             continue
         }
-        if ($name -match '^(PASSWORD_RESET_URL|PASSWORD_RESET_EXPIRATION|SESSION_ABSOLUTE_LIFETIME)$' -and
+        if ($name -match '^(PASSWORD_RESET_EXPIRATION|SESSION_ABSOLUTE_LIFETIME)$' -and
             $TargetService -notin @("identity-service", "compose")) {
             continue
         }

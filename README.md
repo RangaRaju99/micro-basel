@@ -1,5 +1,5 @@
 # BaselTrack backend
-Complete multi-module baseline using Java 17, Spring Boot 4, Spring Cloud Gateway, Eureka, OpenFeign, PostgreSQL schemas, Swagger/OpenAPI, Actuator, logging, HS256 JWT validation at the gateway and signed trusted-header authentication downstream.
+Complete multi-module baseline using Java 21, Spring Boot 4, Spring Cloud Gateway, Eureka, OpenFeign, PostgreSQL schemas, Swagger/OpenAPI, Actuator, logging, HS256 JWT validation at the gateway and signed trusted-header authentication downstream.
 
 ## Start
 1. Preserve the existing private `.env`; copy `.env.example` only when `.env` does not exist.
@@ -24,10 +24,17 @@ Nine Dockerfiles, one external-database-only `docker-compose.yml`, one Windows J
 - Internal HMAC-SHA256 signing keys are domain-separated from the JWT key and delivered only to the caller/receiver processes that require them.
 - Internal signatures bind method, path, target, caller, timestamp, nonce, correlation ID, and all identity claims. Requests expire after five minutes and nonces are replay-protected.
 - Business services do not validate JWTs. They verify internal signatures, construct `Authentication`, and apply URL and method authorization.
+- The gateway is the only supported client entry point. Business-service ports should stay private; the container deployment publishes only the gateway port. Local health endpoints remain available for developer and process checks.
+- Service Swagger UIs are disabled. The gateway aggregates the seven OpenAPI documents and signs those internal documentation requests; direct service OpenAPI and Swagger requests require a valid gateway signature. Keep `SWAGGER_ENABLED=false` outside environments where API documentation is approved.
+- Eureka is a control-plane registry, not a public API and must not be routed through the gateway. Local Eureka security is disabled for development convenience; keep it on a trusted local network. Enable `EUREKA_SECURITY_ENABLED=true` with unique registry credentials and authenticated client `EUREKA_URL` values in shared/non-local environments.
 - Never log or expose either secret or any access/refresh token.
 
+## Application logging
+
+All nine applications use the same safe console log format with correlation, trusted identity, and scheduled-job context. Console output is the production default; see [the centralized logging guide](docs/CENTRALIZED_LOGGING.md) for correlation IDs, Feign logging, MDC cleanup, and optional rolling files.
+
 ## Security lifecycle limitation
-PostgreSQL connectivity, schema initialization, and the approved action-specific permission migration are verified. All eight applications are healthy/ready and registered with Eureka; Gateway Swagger and all seven OpenAPI definitions respond. Login, token lifecycle, and authorized business workflows remain unverified because employee/bank mappings and role grants are unapproved; do not seed. Review [the RBAC matrix](docs/RBAC_PERMISSION_MATRIX.md) before provisioning. Mail/outbox remain disabled. No production readiness claim is made.
+PostgreSQL connectivity, schema initialization, and the approved action-specific permission migration are verified. The development-access proposal authorizes its declared fixture only for the local `baseltrack` database; it was not applied in this code-only task. All eight applications are healthy/ready and registered with Eureka; Gateway Swagger and all seven OpenAPI definitions respond. Login and authorized business workflows remain unverified until the local fixture is provisioned and checked. Production and other database targets are excluded. Review [the RBAC matrix](docs/RBAC_PERMISSION_MATRIX.md) before provisioning. Mail/outbox remain disabled. No production readiness claim is made.
 
 
 ## Basel IV API implementation

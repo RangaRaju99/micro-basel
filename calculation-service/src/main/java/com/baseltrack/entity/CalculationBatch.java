@@ -7,7 +7,10 @@ import java.time.LocalDate;
 
 @Entity
 @Table(name = "calculation_batches", schema = "calculation_schema")
-public class CalculationBatch {
+@AttributeOverride(
+        name = "createdBy",
+        column = @Column(name = "audit_created_by", length = 255))
+public class CalculationBatch extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -25,13 +28,12 @@ public class CalculationBatch {
     private String failureReason;
 
     @Column(name = "created_by", nullable = false)
-    private Long createdBy;
+    private Long createdByUserId;
 
     @Column(name = "correlation_id", length = 128)
     private String correlationId;
 
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt = Instant.now();
+
 
     @Version
     private long version;
@@ -46,10 +48,10 @@ public class CalculationBatch {
     public void setStatus(String status) { this.status = status; }
     public String getFailureReason() { return failureReason; }
     public void setFailureReason(String failureReason) { this.failureReason = failureReason; }
-    public Long getCreatedBy() { return createdBy; }
-    public void setCreatedBy(Long createdBy) { this.createdBy = createdBy; }
+    public Long getCreatedByUserId() { return createdByUserId; }
+    public void setCreatedByUserId(Long createdByUserId) { this.createdByUserId = createdByUserId; }
     public String getCorrelationId() { return correlationId; }
     public void setCorrelationId(String correlationId) { this.correlationId = correlationId; }
-    public Instant getCreatedAt() { return createdAt; }
+
     public long getVersion() { return version; }
 }

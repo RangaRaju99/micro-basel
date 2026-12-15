@@ -34,8 +34,11 @@ public class SwaggerConfig {
             HeaderConstants.INTERNAL_SIGNATURE);
     private static final Set<String> PUBLIC_AUTH_PATHS = Set.of(
             "/api/auth/login",
+            "/api/auth/login/password",
+            "/api/auth/login/otp",
             "/api/auth/refresh-token",
             "/api/auth/forgot-password",
+            "/api/auth/forgot-password/verify",
             "/api/auth/reset-password/validate",
             "/api/auth/reset-password");
 

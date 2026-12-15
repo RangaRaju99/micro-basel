@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
 @Entity @Table(name="approval_cases",schema="reconciliation_schema")
-public class ApprovalCase {
+public class ApprovalCase extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="investigation_id",nullable=false,unique=true) private Long investigationId;
  @Column(nullable=false) private String status="PENDING";

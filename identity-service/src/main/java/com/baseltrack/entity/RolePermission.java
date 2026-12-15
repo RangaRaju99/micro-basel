@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 @Entity
 @Table(name = "role_permissions", schema = "identity_schema")
 @IdClass(RolePermissionId.class)
-public class RolePermission {
+public class RolePermission extends BaseEntity {
     @Id
     @Column(name = "role_id", nullable = false)
     private Long roleId;

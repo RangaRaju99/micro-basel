@@ -568,7 +568,6 @@ try {
     $env:DEVELOPMENT_EMPLOYEES_JSON = $employees | ConvertTo-Json -Compress -Depth 8
     $env:DEVELOPMENT_ROLE_PERMISSIONS_JSON = $rolePermissions | ConvertTo-Json -Compress -Depth 8
     $env:DEVELOPMENT_BANKS_JSON = $banks | ConvertTo-Json -Compress -Depth 8
-    $env:MAIL_ENABLED = "false"
     $env:OUTBOX_ENABLED = "false"
 
     $javaExecutable = $null
@@ -665,7 +664,7 @@ finally {
     foreach ($name in @(
         "DEVELOPMENT_USER_SEED_ENABLED", "DEVELOPMENT_USER_SEED_DRY_RUN",
         "DEVELOPMENT_EMPLOYEES_JSON", "DEVELOPMENT_ROLE_PERMISSIONS_JSON",
-        "DEVELOPMENT_BANKS_JSON", "MAIL_ENABLED", "OUTBOX_ENABLED"
+        "DEVELOPMENT_BANKS_JSON", "OUTBOX_ENABLED"
     )) {
         [Environment]::SetEnvironmentVariable($name, $null, "Process")
     }

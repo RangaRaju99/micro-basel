@@ -44,6 +44,15 @@ public class JwtAuthenticationFilter implements WebFilter {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+        if (isServiceDocumentation(exchange)) {
+            return continueWithTrustedServiceRequest(
+                    exchange, chain, "/v3/api-docs", "No documentation route is configured for this request");
+        }
+        if (isPublicAuthenticationRequest(exchange)) {
+            return continueWithTrustedServiceRequest(
+                    exchange, chain, exchange.getRequest().getURI().getRawPath(),
+                    "No authentication route is configured for this request");
+        }
         if (isPublic(exchange)) {
             return continueWithoutAuthentication(exchange, chain);
         }
@@ -118,6 +127,66 @@ public class JwtAuthenticationFilter implements WebFilter {
                     headers.set(HeaderConstants.CORRELATION_ID, correlationId);
                 })).build();
         return chain.filter(publicExchange);
+    }
+
+    private Mono<Void> continueWithTrustedServiceRequest(
+            ServerWebExchange exchange,
+            WebFilterChain chain,
+            String signedPath,
+            String missingRouteMessage) {
+        String correlationId = correlationId(exchange);
+        if (correlationId == null) {
+            return GatewayResponseUtil.error(exchange, objectMapper, HttpStatus.BAD_REQUEST,
+                    "INVALID_REQUEST", "Invalid correlation identifier");
+        }
+        return target(exchange).flatMap(target -> {
+            if (target.isBlank()) {
+                return GatewayResponseUtil.error(exchange, objectMapper, HttpStatus.NOT_FOUND,
+                        "ROUTE_NOT_FOUND", missingRouteMessage);
+            }
+
+            String timestamp = Long.toString(Instant.now().toEpochMilli());
+            String nonce = UUID.randomUUID().toString();
+            String userId = "service:api-gateway";
+            String username = "api-gateway";
+            String roles = "ROLE_SERVICE";
+            String permissions = "";
+            String bankIds = "";
+            String sessionId = "openapi";
+            String signature = signer.sign(target,
+                    exchange.getRequest().getMethod().name(),
+                    signedPath,
+                    exchange.getRequest().getURI().getRawQuery(),
+                    target,
+                    "api-gateway",
+                    timestamp,
+                    nonce,
+                    userId,
+                    username,
+                    roles,
+                    permissions,
+                    bankIds,
+                    sessionId,
+                    correlationId);
+
+            ServerWebExchange trustedExchange = exchange.mutate().request(request ->
+                    request.headers(headers -> {
+                        removeUntrustedHeaders(headers);
+                        headers.set(HeaderConstants.CORRELATION_ID, correlationId);
+                        headers.set(HeaderConstants.CALLER_SERVICE, "api-gateway");
+                        headers.set(HeaderConstants.INTERNAL_TARGET, target);
+                        headers.set(HeaderConstants.INTERNAL_TIMESTAMP, timestamp);
+                        headers.set(HeaderConstants.INTERNAL_NONCE, nonce);
+                        headers.set(HeaderConstants.INTERNAL_SIGNATURE, signature);
+                        headers.set(HeaderConstants.USER_ID, userId);
+                        headers.set(HeaderConstants.USERNAME, username);
+                        headers.set(HeaderConstants.ROLES, roles);
+                        headers.set(HeaderConstants.PERMISSIONS, permissions);
+                        headers.set(HeaderConstants.BANK_IDS, bankIds);
+                        headers.set(HeaderConstants.SESSION_ID, sessionId);
+                    })).build();
+            return chain.filter(trustedExchange);
+        });
     }
 
     private Mono<Void> continueWithAuthentication(
@@ -216,17 +285,28 @@ public class JwtAuthenticationFilter implements WebFilter {
 
     private static boolean isPublic(ServerWebExchange exchange) {
         String path = exchange.getRequest().getURI().getRawPath();
+        return path.startsWith("/actuator/");
+    }
+
+    private static boolean isPublicAuthenticationRequest(ServerWebExchange exchange) {
+        String path = exchange.getRequest().getURI().getRawPath();
         String method = exchange.getRequest().getMethod().name();
-        return path.startsWith("/actuator/")
-                || path.startsWith("/swagger-ui")
-                || path.startsWith("/v3/api-docs")
-                || path.matches("/[a-z0-9-]+/v3/api-docs")
-                || ("POST".equals(method) && (
+        return "POST".equals(method) && (
                 path.equals("/api/auth/login")
+                        || path.equals("/api/auth/login/password")
+                        || path.equals("/api/auth/login/otp")
                         || path.equals("/api/auth/refresh-token")
                         || path.equals("/api/auth/forgot-password")
+                        || path.equals("/api/auth/forgot-password/verify")
                         || path.equals("/api/auth/reset-password/validate")
-                        || path.equals("/api/auth/reset-password")));
+                        || path.equals("/api/auth/reset-password"));
+    }
+
+    private static boolean isServiceDocumentation(ServerWebExchange exchange) {
+        String path = exchange.getRequest().getURI().getRawPath();
+        return path.matches("/(?:identity-service|configuration-service|ingestion-service"
+                + "|calculation-service|reconciliation-service|reporting-service"
+                + "|notification-service)/v3/api-docs");
     }
 
     private static List<String> normalizedList(Claims claims, String name) {

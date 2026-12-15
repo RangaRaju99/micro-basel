@@ -10,14 +10,13 @@ import feign.RetryableException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.retry.Retry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class ReconciliationRiskInputProvider {
-    private static final Logger log = LoggerFactory.getLogger(ReconciliationRiskInputProvider.class);
     private static final String DEPENDENCY_NAME = "Reconciliation validated risk inputs";
     private final ReconciliationRiskInputClient reconciliation;
     private final CircuitBreaker circuitBreaker;

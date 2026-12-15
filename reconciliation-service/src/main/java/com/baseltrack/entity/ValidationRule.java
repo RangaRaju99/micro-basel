@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*;
 @Entity @Table(name="validation_rules",schema="reconciliation_schema")
-public class ValidationRule {
+public class ValidationRule extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(nullable=false,unique=true,length=100) private String code;
  @Column(nullable=false,length=200) private String name;

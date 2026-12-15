@@ -4,14 +4,13 @@ import com.baseltrack.response.ApiResponse;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.retry.Retry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class IdentityEmployeeEligibilityProvider {
-    private static final Logger log = LoggerFactory.getLogger(IdentityEmployeeEligibilityProvider.class);
     private final IdentityEmployeeEligibilityClient client;
     private final CircuitBreaker circuitBreaker;
     private final Retry retry;
@@ -51,6 +50,13 @@ public class IdentityEmployeeEligibilityProvider {
             }
             if (!"ELIGIBLE".equalsIgnoreCase(data.status())) {
                 return blocked(employeeId, "IDENTITY_PROVIDER_INCONSISTENT_STATUS");
+            }
+            if (!employeeId.equals(data.employeeId())
+                    || !requiredRole.equals(data.role())) {
+                return blocked(employeeId, "IDENTITY_PROVIDER_INCONSISTENT_IDENTITY");
+            }
+            if (data.userId() == null || data.userId() <= 0) {
+                return blocked(employeeId, "IDENTITY_PROVIDER_MISSING_USER_ID");
             }
             return data;
         } catch (RuntimeException exception) {

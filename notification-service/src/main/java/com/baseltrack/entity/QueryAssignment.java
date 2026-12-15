@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
 @Entity @Table(name="query_assignments",schema="notification_schema")
-public class QueryAssignment {
+public class QueryAssignment extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="query_id",nullable=false) private Long queryId;
  @Column(name="assigned_user_id") private Long assignedUserId;

@@ -4,6 +4,7 @@ import com.baseltrack.client.FeignErrorDecoder;
 import com.baseltrack.security.GatewayPrincipal;
 import com.baseltrack.security.InternalRequestSigner;
 import com.baseltrack.util.HeaderConstants;
+import feign.Capability;
 import feign.RequestInterceptor;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
@@ -58,6 +59,11 @@ public class FeignConfig {
             template.header(HeaderConstants.INTERNAL_NONCE, nonce);
             template.header(HeaderConstants.INTERNAL_SIGNATURE, signature);
         };
+    }
+
+    @Bean
+    Capability safeFeignLoggingCapability() {
+        return new SafeFeignLoggingCapability(serviceName);
     }
 
     private static GatewayPrincipal principal() {

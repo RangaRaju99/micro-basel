@@ -1,7 +1,7 @@
 package com.baseltrack.entity;
 import jakarta.persistence.*;
 @Entity @Table(name="data_feeds",schema="ingestion_schema")
-public class DataFeed {
+public class DataFeed extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="source_system_id",nullable=false) private Long sourceSystemId;
  @Column(nullable=false,unique=true,length=100) private String code;

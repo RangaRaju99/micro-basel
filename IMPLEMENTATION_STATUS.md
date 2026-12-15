@@ -148,7 +148,7 @@ Status: TESTING INCOMPLETE.
 
 Status: deployment-preparation complete; container execution and deployment remain disabled.
 
-- Nine complete Java 17 multi-stage Dockerfiles are prepared.
+- Nine complete Java 21 multi-stage Dockerfiles are prepared.
 - Nine service `.dockerignore` and `.gitignore` files are present.
 - Root `.env` is preserved; secrets are excluded and `.env.example` is tracked.
 - Root Compose uses external PostgreSQL configuration and no PostgreSQL container.
@@ -179,8 +179,7 @@ Status: IN PROGRESS / DEFERRED. Phase 21R2 is implemented; Phase 21R3/R4 remain 
 
 - Root Maven compiler annotation processing and Identity MapStruct mappings are implemented.
 - Identity audit-outbox delivery now has bounded transient-failure retry and circuit-breaker handling.
-- Identity email delivery is optional, uses Gmail SMTP configuration, and is covered with mocked sender tests.
-- Password recovery uses a configured URL, hashed single-use tokens, generic account responses, and no token disclosure in response or logs.
+- SMTP/email delivery has been removed. Password recovery uses administrator-issued, hashed, single-use OTPs and generic account responses.
 - Identity Service tests: 363 passed; 0 failures, 0 errors, 0 skipped.
 - Configuration Service tests: 283 passed; Ingestion Service tests: 338 passed; no failures, errors, or skips.
 - Reconciliation: all 38 routes use typed domain controllers/services and no generic dispatcher; the latest isolated clean run passed 372 tests.
@@ -191,11 +190,11 @@ Status: IN PROGRESS / DEFERRED. Phase 21R2 is implemented; Phase 21R3/R4 remain 
 - Ingestion now uses six MapStruct mappers, nine observed-state/file-format enums, and typed dashboard/bulk-upload responses. Storage references remain excluded from responses.
 - All 38 Reconciliation routes (4.1–4.38) now use typed contracts and seven dedicated domain controllers/services. The generic dispatcher and its unused generic operation service/request were removed. DQ access is bank-scoped; state changes use trusted actors and audit records; approval enforces maker-checker.
 - Reconciliation and DQ execution deliberately remain `BLOCKED` where approved source data, file contents, matching rules, tolerances, or regulatory criteria are unavailable. Variance analysis uses the existing explicit amount and exact-zero classification; it does not invent a threshold.
-- Investigation assignment is restricted to the authenticated user because no approved identity-directory/employee-eligibility contract exists. SQL scripts for approval uniqueness and investigation optimistic locking are prepared but not executed; existing duplicates must be resolved before applying the unique index.
+- Investigation assignment remains restricted to its authenticated-user flow; the Identity eligibility contract is used for individual report workflow and query assignments. SQL scripts for approval uniqueness and investigation optimistic locking are prepared but not executed; existing duplicates must be resolved before applying the unique index.
 - Reporting and Notification still require typed domain workflow refactors; Calculation's 31 routes have been refactored.
 - All seven business services still need a consolidated review of exception usage, resilience, API schema, and architecture boundaries. Remaining Identity work is outstanding.
 - Full Phase 21 domain mapping, remaining generic-response cleanup in Reporting/Notification, exception/resilience review, architecture checks, and coverage targets remain outstanding.
-- SMTP delivery remains outstanding; PostgreSQL runtime/schema verification is documented as complete in Phase 22. Current coverage counters are in `docs/JACOCO_AGGREGATE_COVERAGE_REPORT.md`; a generated aggregate HTML report is not configured. Reconciliation route details are in `docs/RECONCILIATION_SERVICE_API_MATRIX.md`.
+- PostgreSQL runtime/schema verification is documented as complete in Phase 22. Current coverage counters are in `docs/JACOCO_AGGREGATE_COVERAGE_REPORT.md`; a generated aggregate HTML report is not configured. Reconciliation route details are in `docs/RECONCILIATION_SERVICE_API_MATRIX.md`.
 - See `docs/PHASE_21_IMPLEMENTATION_REPORT.md` for verified scope and remaining work.
 
 ## Phase 22
@@ -209,7 +208,7 @@ Status: IN PROGRESS / PARTIAL. PostgreSQL connectivity, Hibernate validation, Eu
 - Added the missing 14 entity tables; the earlier static comparison found 80 JPA mappings to 80 tables. The current Reporting source adds three workflow tables; the unapplied migration targets 83.
 - Added and ran the initial 23-script transactional initializer after explicit approval; the current entrypoint contains 24 scripts. The RBAC migration was separately approved, applied transactionally, and verified.
 - Startup scripts now reuse healthy Eureka, launch services as tracked Java processes with persistent logs, wait for health/readiness and Eureka registration, and start business services sequentially with Calculation after Reconciliation and Gateway last. Final verification: Eureka PID 2996 is healthy; all eight expected registrations are UP; all eight health/readiness probes are UP; Gateway Swagger and all seven provider OpenAPI documents return HTTP 200.
-- Runtime discovery exposed and fixed public health/docs path handling in the Gateway, and a missing Actuator mail-health setting for the disabled SMTP integration. Both changes were tested and rebuilt before the final runtime check.
+- Runtime discovery exposed and fixed public health/docs path handling in the Gateway. The obsolete mail-health configuration was subsequently removed with the SMTP integration.
 - Environment-loader verification confirms API Gateway and Eureka do not receive database credentials, including inherited DB variables.
 - Local Eureka credentials are no longer required. Business-service security remains enabled.
 - Added an opt-in, local-profile employee initializer for EMP1001–EMP1011. It BCrypt-encodes credentials, validates the configured password policy, resolves only approved active bank codes, uses approved email/permission mappings, and does not change existing users or roles.
@@ -294,7 +293,7 @@ Status: IN PROGRESS / PARTIAL. PostgreSQL connectivity, Hibernate validation, Eu
 - Eureka and all eight applications are currently healthy/registered; Swagger/OpenAPI is verified. Authenticated business workflows and data-dependent Feign calls remain unverified pending approved account/bank/role data.
 - Calculation remains fail-closed until approved financial input provenance, module policies/versions, and an ingestion eligibility contract are provided. Reconciliation API 4.18 itself currently reports `BLOCKED`.
 - Reporting workflow controls are implemented in source, but generation, export, employee assignment, query delegation, and live workflows remain blocked by missing approved upstream contracts, renderer, schema migration, and provisioning. Notification and external provider integrations remain incomplete.
-- SMTP provisioning, initial administrator/bank/role data, and production credentials require approved private configuration.
+- Initial administrator/bank/role data and production credentials require approved private configuration.
 
 ## Next phase
 

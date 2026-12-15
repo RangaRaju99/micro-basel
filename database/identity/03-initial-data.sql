@@ -63,3 +63,19 @@ INSERT INTO identity_schema.permissions(code, name) VALUES
 ('SUBMISSION_REPROCESS','Reprocess submissions'), ('SUBMISSION_RETRY','Retry submissions'),
 ('SUBMISSION_SUBMIT','Submit submissions for DQ'), ('SUBMISSION_VALIDATE','Validate submissions')
 ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO identity_schema.permissions(code, name, description)
+VALUES (
+    'USER_ACCESS_CODE_MANAGE',
+    'Manage employee access-code batches',
+    'Generate, inspect, and revoke employee OTP batches'
+)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO identity_schema.role_permissions(role_id, permission_id)
+SELECT role.id, permission.id
+FROM identity_schema.roles AS role
+JOIN identity_schema.permissions AS permission
+  ON permission.code = 'USER_ACCESS_CODE_MANAGE'
+WHERE role.name = 'ADMIN'
+ON CONFLICT DO NOTHING;

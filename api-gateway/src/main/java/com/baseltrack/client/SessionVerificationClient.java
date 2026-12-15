@@ -7,8 +7,7 @@ import com.baseltrack.security.TargetedInternalRequestSigner;
 import com.baseltrack.util.HeaderConstants;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.reactor.circuitbreaker.operator.CircuitBreakerOperator;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
@@ -21,8 +20,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Component
+@Slf4j
 public class SessionVerificationClient {
-    private static final Logger log = LoggerFactory.getLogger(SessionVerificationClient.class);
     private static final ParameterizedTypeReference<ApiResponse<SessionValidationResponse>> RESPONSE_TYPE =
             new ParameterizedTypeReference<>() {};
 

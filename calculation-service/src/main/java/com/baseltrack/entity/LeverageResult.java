@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.math.BigDecimal;
 @Entity @Table(name="leverage_results",schema="calculation_schema")
-public class LeverageResult {
+public class LeverageResult extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="calculation_run_id",nullable=false) private Long calculationRunId;
  @Column(name="leverage_exposure",precision=38,scale=12) private BigDecimal leverageExposure;

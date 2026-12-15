@@ -69,6 +69,26 @@ CREATE TABLE IF NOT EXISTS identity_schema.password_reset_tokens (
     expires_at TIMESTAMPTZ NOT NULL, consumed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS identity_schema.user_access_codes (
+    id BIGSERIAL PRIMARY KEY, batch_id UUID NOT NULL,
+    user_id BIGINT NOT NULL REFERENCES identity_schema.users(id) ON DELETE CASCADE,
+    code_hash VARCHAR(60) NOT NULL, purpose VARCHAR(30) NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ,
+    failed_attempts INTEGER NOT NULL DEFAULT 0, revoked BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by BIGINT REFERENCES identity_schema.users(id) ON DELETE SET NULL,
+    CONSTRAINT chk_user_access_code_purpose CHECK (purpose IN ('LOGIN','PASSWORD_RESET')),
+    CONSTRAINT chk_user_access_code_failed_attempts CHECK (failed_attempts >= 0)
+);
+CREATE TABLE IF NOT EXISTS identity_schema.otp_attempt_rate_limits (
+    subject_hash VARCHAR(64) NOT NULL,
+    purpose VARCHAR(30) NOT NULL,
+    window_started_at TIMESTAMPTZ NOT NULL,
+    request_count INTEGER NOT NULL,
+    PRIMARY KEY (subject_hash, purpose),
+    CONSTRAINT chk_otp_rate_limit_purpose CHECK (purpose IN ('LOGIN','PASSWORD_RESET')),
+    CONSTRAINT chk_otp_rate_limit_request_count CHECK (request_count > 0)
+);
 CREATE TABLE IF NOT EXISTS identity_schema.user_profiles (
     id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL UNIQUE REFERENCES identity_schema.users(id) ON DELETE CASCADE,
     display_name VARCHAR(200), timezone VARCHAR(100), locale VARCHAR(20), updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP

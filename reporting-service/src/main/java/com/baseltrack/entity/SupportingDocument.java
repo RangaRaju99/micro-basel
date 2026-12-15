@@ -1,6 +1,6 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
 @Entity @Table(name="supporting_documents",schema="reporting_schema")
-public class SupportingDocument {
+public class SupportingDocument extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="report_id",nullable=false) private Long reportId;
  @Column(name="original_file_name",nullable=false) private String originalFileName;

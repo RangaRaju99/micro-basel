@@ -2,10 +2,11 @@ package com.baseltrack.service.impl;
 
 import com.baseltrack.dto.request.LoginRequest;
 import com.baseltrack.dto.request.ForgotPasswordRequest;
+import com.baseltrack.dto.request.ResetTokenRequest;
 import com.baseltrack.entity.*;
 import com.baseltrack.exception.InvalidCredentialsException;
 import com.baseltrack.exception.InvalidRefreshTokenException;
-import com.baseltrack.exception.ServiceUnavailableException;
+import com.baseltrack.exception.InvalidResetTokenException;
 import com.baseltrack.repository.*;
 import com.baseltrack.security.AuthorizationContext;
 import com.baseltrack.security.JwtTokenService;
@@ -22,8 +23,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,15 +41,13 @@ class AuthServiceImplTest {
     @Mock PasswordEncoder encoder;
     @Mock AuthenticationAttemptService attempts;
     @Mock AuditService audit;
-    @Mock EmailService emailService;
     private AuthServiceImpl service;
 
     @BeforeEach
     void setUp() {
         service = new AuthServiceImpl(users, policies, history, sessions, refreshTokens,
-                resetTokens, authorization, jwt, encoder, attempts, audit, emailService,
-                "https://example.test/reset-password", 604800000L,
-                900000L, 28800000L);
+                resetTokens, authorization, jwt, encoder, attempts, audit,
+                604800000L, 28800000L);
     }
 
     @Test
@@ -114,35 +111,36 @@ class AuthServiceImplTest {
     }
 
     @Test
-    void disabledEmailDoesNotLookUpAccountOrExposeItsExistence() {
-        assertThrows(ServiceUnavailableException.class, () -> service.forgotPassword(
-                new ForgotPasswordRequest("alice@example.test", "alice"), "trace-reset"));
+    void forgotPasswordDoesNotLookUpAccountOrSendExternalEmail() {
+        var response = service.forgotPassword(
+                new ForgotPasswordRequest("alice"), "trace-reset");
+        assertTrue(response.successMessage().contains("administrator-issued PASSWORD_RESET OTP"));
         verifyNoInteractions(users);
         verifyNoInteractions(resetTokens);
+        verifyNoInteractions(audit);
     }
 
     @Test
-    void passwordResetEmailUsesAuthoritativeAccountAddressAndReturnsNoToken() {
-        when(emailService.isEnabled()).thenReturn(true);
-        when(users.findByUsername("alice")).thenReturn(Optional.of(user()));
-        when(resetTokens.findByUserIdAndConsumedAtIsNull(1L)).thenReturn(List.of());
+    void expiredPasswordResetAuthorizationIsRejected() {
+        PasswordResetToken token = new PasswordResetToken();
+        token.setExpiresAt(Instant.now().minusSeconds(1));
+        when(resetTokens.findFirstByTokenHash(TokenHasher.sha256("expired")))
+                .thenReturn(Optional.of(token));
 
-        var response = service.forgotPassword(
-                new ForgotPasswordRequest("alice@example.test", "alice"), "trace-reset");
+        assertThrows(InvalidResetTokenException.class,
+                () -> service.validateResetToken(new ResetTokenRequest("expired"), "trace-expired"));
+    }
 
-        assertNull(response.resetRequestId());
-        assertNull(response.expiryTime());
-        org.mockito.ArgumentCaptor<String> message = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(emailService).sendEmail(eq("alice@example.test"), eq("BaselTrack password reset"),
-                message.capture());
-        Matcher tokenMatcher = Pattern.compile("token=([A-Za-z0-9_-]+)").matcher(message.getValue());
-        assertTrue(tokenMatcher.find());
-        String rawToken = tokenMatcher.group(1);
-        org.mockito.ArgumentCaptor<PasswordResetToken> savedToken =
-                org.mockito.ArgumentCaptor.forClass(PasswordResetToken.class);
-        verify(resetTokens).save(savedToken.capture());
-        assertNotEquals(rawToken, savedToken.getValue().getTokenHash());
-        assertEquals(TokenHasher.sha256(rawToken), savedToken.getValue().getTokenHash());
+    @Test
+    void reusedPasswordResetAuthorizationIsRejected() {
+        PasswordResetToken token = new PasswordResetToken();
+        token.setExpiresAt(Instant.now().plusSeconds(60));
+        token.setConsumedAt(Instant.now());
+        when(resetTokens.findFirstByTokenHash(TokenHasher.sha256("used")))
+                .thenReturn(Optional.of(token));
+
+        assertThrows(InvalidResetTokenException.class,
+                () -> service.validateResetToken(new ResetTokenRequest("used"), "trace-used"));
     }
 
     private static User user() {
