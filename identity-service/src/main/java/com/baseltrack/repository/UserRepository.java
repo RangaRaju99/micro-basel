@@ -11,6 +11,8 @@ import jakarta.persistence.LockModeType;
 import java.util.Optional;
 public interface UserRepository extends JpaRepository<User,Long>{
  @Lock(LockModeType.PESSIMISTIC_WRITE) Optional<User> findByUsername(String username);
+ @Query("select user from User user where user.username = :username")
+ Optional<User> findByUsernameWithoutLock(@Param("username") String username);
  @Lock(LockModeType.PESSIMISTIC_WRITE)
  @Query("select user from User user where user.id = :id")
  Optional<User> findLockedById(@Param("id") Long id);

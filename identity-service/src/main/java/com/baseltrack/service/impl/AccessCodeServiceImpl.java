@@ -49,7 +49,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccessCodeServiceImpl implements AccessCodeService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final long OTP_SPACE = 1_000_000_000_000L;
-    private static final int MAX_ACTIVE_CODES = 20;
+    private static final int MAX_ACTIVE_CODES = 100;
 
     private final UserRepository users;
     private final UserAccessCodeRepository accessCodes;
@@ -159,7 +159,7 @@ public class AccessCodeServiceImpl implements AccessCodeService {
     @Transactional(readOnly = true)
     @PreAuthorize("hasAuthority('USER_ACCESS_CODE_MANAGE')")
     public AccessCodeStatusResponse status(String employeeId, AccessCodePurpose purpose) {
-        User user = users.findByUsername(employeeId)
+        User user = users.findByUsernameWithoutLock(employeeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
         Instant now = Instant.now();
         List<UserAccessCode> codes =

@@ -48,7 +48,7 @@ class JwtAuthenticationFilterSessionTest {
                         "ADMIN", List.of("USER_READ"), List.of("1"))));
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
                 new JwtService(SECRET, "baseltrack", "baseltrack-api"),
-                new TargetedInternalRequestSigner(SECRET, SECRET, SECRET, SECRET, SECRET, SECRET, SECRET),
+                new TargetedInternalRequestSigner(SECRET),
                 verification,
                 new ObjectMapper(),
                 matchingRoutes());
@@ -192,7 +192,7 @@ class JwtAuthenticationFilterSessionTest {
             SessionVerificationClient verification, RouteLocator routes) {
         return new JwtAuthenticationFilter(
                 new JwtService(SECRET, "baseltrack", "baseltrack-api"),
-                new TargetedInternalRequestSigner(SECRET, SECRET, SECRET, SECRET, SECRET, SECRET, SECRET),
+                new TargetedInternalRequestSigner(SECRET),
                 verification,
                 new ObjectMapper(),
                 routes);

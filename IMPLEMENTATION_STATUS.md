@@ -1,5 +1,8 @@
 # Implementation Status
 
+> Historical checkpoint, not a live readiness report. Use the environment
+> runbooks and current Gateway Swagger to validate the running application.
+
 ## Backend completion update — 2026-12-13
 
 - Fresh `mvn test` baseline: 2,449 tests, 0 failures, 0 errors, 0 skips.
@@ -83,7 +86,7 @@ Status: typed implementation complete for all 31 routes; regulatory execution an
 
 - Fourteen domain controllers, typed request/response contracts, repository-backed services, strict mappings, and bank-scoped queries replace the generic dispatcher.
 - Financial calculations and batch execution persist `BLOCKED` until approved validated inputs, policy versions, and financial provenance are available.
-- Calculation calls approved Reconciliation API 4.18 using `CALCULATION_TO_RECONCILIATION_SIGNING_KEY`, separate from the inbound Gateway key; the provider currently returns `BLOCKED`.
+- Calculation calls approved Reconciliation API 4.18 using signed internal headers; the provider currently returns `BLOCKED`.
 - Ingestion eligibility and approved policy/version providers remain unavailable because their contracts are not approved.
 - Summaries require both locked state and an approved decision; input validation distinguishes missing evidence from active blockers.
 - Calculation targeted tests: 308 passed, 0 failures, 0 errors, 0 skipped.
@@ -115,10 +118,10 @@ Status: integration infrastructure partial; live service communication and distr
 - Removed generic dummy Configuration Feign clients.
 - Added a real Identity-to-Configuration audit event client and receiver idempotency foundation.
 - Added audit-outbox delivery state, retry scheduling and migration script.
-- Tightened target-specific internal caller authorization.
+- Tightened internal caller allowlists by target.
 - Existing Gateway session verification remains reactive through WebClient.
-- Calculation-to-Reconciliation API 4.18 now uses a typed Feign client and its dedicated caller-target key.
-- Remaining caller-to-target keys and live provider contracts require approved runtime values.
+- Calculation-to-Reconciliation API 4.18 now uses a typed Feign client and signed trusted headers.
+- Remaining inter-service contracts and live provider integrations require approved runtime validation.
 
 ## Phase 17
 
@@ -172,7 +175,7 @@ Status: PARTIALLY COMPLETE / NOT END-TO-END VERIFIED.
 Status: IN PROGRESS / DEFERRED. Phase 21R2 is implemented; Phase 21R3/R4 remain deferred while Phase 22 proceeds. Maven output is isolated from Eclipse/JDT output, and a fresh full-reactor verification now passes.
 
 - Calculation: all 31 routes now use 14 typed controllers and domain services. The generic controller/dispatcher was removed.
-- Calculation integration: Reconciliation API 4.18 is called through a typed Feign client with target-specific signing, trusted identity propagation, bank-scope narrowing, retries, and a circuit breaker. The provider's `BLOCKED` result is preserved.
+- Calculation integration: Reconciliation API 4.18 is called through a typed Feign client with shared-key HMAC signing, trusted identity propagation, bank-scope narrowing, retries, and a circuit breaker. The provider's `BLOCKED` result is preserved.
 - Calculation security and workflow: bank scopes and trusted actors are enforced; approval, summary, locking, snapshots, export, and input eligibility remain fail-closed without required evidence.
 - Calculation clean targeted tests: 308 passed; Reconciliation clean targeted tests: 372 passed; no failures, errors, or skips in either command.
 - Two earlier full `mvn clean verify` attempts failed at Reconciliation with 20 test errors because generated mapper classes in `target/classes` contained unresolved-compilation stubs while the Red Hat Java Language Server was active. Maven now writes compiled classes and generated annotations under each module's `target/maven-build`, separate from JDT's `target/classes`; the subsequent full reactor verification passes.
@@ -201,8 +204,8 @@ Status: IN PROGRESS / DEFERRED. Phase 21R2 is implemented; Phase 21R3/R4 remain 
 
 Status: IN PROGRESS / PARTIAL. PostgreSQL connectivity, Hibernate validation, Eureka registration, service health/readiness, Gateway Swagger, and all seven provider OpenAPI documents were verified in an earlier runtime revision. The current source was not deployed to that runtime. Login and authenticated workflows remain unverified; the current database still has 80 tables and no development users/banks/role grants.
 
-- Added HKDF-SHA256 derivation from private `BASELTRACK_SECRET`. The master is not exported to Java. Derived JWT material is restricted to Identity and API Gateway; internal keys are target-specific and delivered only to the caller/receiver that needs them.
-- Corrected Identity-to-Configuration and Calculation-to-Reconciliation verification so each receiver validates the caller-target key instead of incorrectly using its Gateway key.
+- Added HKDF-SHA256 derivation from private `BASELTRACK_SECRET`. The master is not exported to Java. Derived JWT material is restricted to Identity and API Gateway; the separate `SERVICE_SIGNING_SECRET` is shared by the Gateway and business services.
+- Internal request signatures still bind caller and target, and receivers retain their caller allowlists. All participants now use the same `SERVICE_SIGNING_SECRET`, separate from JWT signing.
 - Standardized local application database credentials to one `DB_USERNAME`/`DB_PASSWORD` across seven schemas. The user confirmed the configured `postgres` superuser for local startup; this is a substantial local-only privilege risk. The shared-account grant script was not used.
 - Read-only PostgreSQL checks succeeded before and after initialization. The approved transaction created seven schemas and 80 tables; the initial catalog held five reference roles and 93 permissions before the later approved migration increased it to 103 (101 active). One password-policy row and seven Configuration modules are present. No employees, banks, or role grants were created.
 - Added the missing 14 entity tables; the earlier static comparison found 80 JPA mappings to 80 tables. The current Reporting source adds three workflow tables; the unapplied migration targets 83.
@@ -214,7 +217,7 @@ Status: IN PROGRESS / PARTIAL. PostgreSQL connectivity, Hibernate validation, Eu
 - Added an opt-in, local-profile employee initializer for EMP1001–EMP1011. It BCrypt-encodes credentials, validates the configured password policy, resolves only approved active bank codes, uses approved email/permission mappings, and does not change existing users or roles.
 - Separated Maven classes and generated annotations under `target/maven-build` while retaining normal JAR, test-report, and coverage locations.
 - The repository contains no frontend sources or package manifest; frontend permission filtering cannot be implemented here.
-- Employee emails/bank-code assignments and non-Super-Admin role-permission mappings are not present. The seed remains disabled and requires those values privately. See `docs/RBAC_PERMISSION_MATRIX.md` and `docs/SWAGGER_RUNTIME_CREDENTIAL_CHECKLIST.md`.
+- Employee emails/bank-code assignments and non-Super-Admin role-permission mappings are environment-specific. The seed remains disabled unless the required values are privately configured and approved. See the [database reference](database/README.md) and [authentication/OTP guide](docs/api/AUTHENTICATION_AND_OTP.md).
 - Added distinct calculation-approval, report-lifecycle, report-request-cancel, and workflow-stage permissions at Gateway and Reporting service boundaries. The Identity catalog now has 103 rows (101 active); the approved migration marked broad `REPORT_UPDATE` and `WORKFLOW_UPDATE` inactive and was verified. Exact new report/workflow role grants remain unapproved.
 - The pasted default employee password does not meet the currently seeded 12-character minimum. Supply a new local password that meets the database policy; do not reuse exposed credentials.
 - Workflow ownership/timing conflicts and unapproved financial/regulatory data remain blocked rather than being guessed.

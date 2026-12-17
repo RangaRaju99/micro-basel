@@ -14,19 +14,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 class InternalRequestSignerCallerKeyTest {
-    private static final String GATEWAY_SECRET = secret((byte) 3);
-    private static final String CALCULATION_SECRET = secret((byte) 4);
+    private static final String SHARED_SECRET = secret((byte) 3);
 
     @Test
-    void acceptsCalculationRequestsOnlyWithTheCalculationToReconciliationKey() throws Exception {
-        InternalRequestSigner signer = new InternalRequestSigner(GATEWAY_SECRET, CALCULATION_SECRET);
+    void acceptsAllowedCalculationRequestsWithTheSharedKey() throws Exception {
+        InternalRequestSigner signer = new InternalRequestSigner(SHARED_SECRET);
         assertDoesNotThrow(() -> signer.verify(
-                request(CALCULATION_SECRET, "calculation-service", "calculation-nonce"),
+                request(SHARED_SECRET, "calculation-service", "calculation-nonce"),
                 "reconciliation-service"));
+    }
 
-        InternalRequestSigner gatewayOnly = new InternalRequestSigner(GATEWAY_SECRET, "");
-        assertThrows(IllegalArgumentException.class, () -> gatewayOnly.verify(
-                request(CALCULATION_SECRET, "calculation-service", "calculation-nonce-2"),
+    @Test
+    void rejectsCallerOutsideAllowlistEvenWhenItHasTheSharedKey() throws Exception {
+        InternalRequestSigner signer = new InternalRequestSigner(SHARED_SECRET);
+        assertThrows(IllegalArgumentException.class, () -> signer.verify(
+                request(SHARED_SECRET, "identity-service", "untrusted-caller-nonce"),
                 "reconciliation-service"));
     }
 

@@ -1,85 +1,145 @@
+/*
+ * BaselTrack STAGE CI/CD pipeline.
+ *
+ * Agent: Windows Jenkins node labelled "stage-environment".
+ * Required Jenkins credentials:
+ *   - container_registry       : Username with password (private registry)
+ *   - baseltrack-stage-env : Secret file containing stage .env properties
+ *
+ * Gitea webhook trigger is configured in the Jenkins job (Gitea plugin).
+ * See GITEA-WEBHOOK.md. This avoids depending on an unverified trigger DSL method.
+ */
 pipeline {
-    agent { label 'dev_environment' }
+    agent { label 'stage-environment' }
 
     parameters {
-        choice(name: 'DEPLOY_ENV', choices: ['dev', 'stage'], description: 'Target environment when deployment is explicitly enabled')
-        booleanParam(name: 'ENABLE_CONTAINER_BUILD', defaultValue: false, description: 'Build Podman images after verification')
-        booleanParam(name: 'ENABLE_IMAGE_PUSH', defaultValue: false, description: 'Push verified Podman images')
-        booleanParam(name: 'ENABLE_DEPLOY', defaultValue: false, description: 'Deploy to the selected environment')
-        string(name: 'IMAGE_TAG', defaultValue: '', description: 'Optional tag override; defaults to <environment>-<build number>')
-        string(name: 'REGISTRY_URL', defaultValue: '', description: 'Optional registry override; otherwise uses the selected environment settings')
+        booleanParam(name: 'ENABLE_CONTAINER_BUILD', defaultValue: false, description: 'Build Stage images')
+        booleanParam(name: 'ENABLE_IMAGE_PUSH', defaultValue: false, description: 'Publish images to the Stage registry')
+        booleanParam(name: 'ENABLE_STAGE_DEPLOY', defaultValue: false, description: 'Deploy the selected images to Stage')
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+    }
+
+    environment {
+        REGISTRY_HOST = '10.23.242.77:5000'
+        REGISTRY_TLS_VERIFY = 'true'
     }
 
     stages {
-        stage('Checkout') {
+        stage('1. Checkout') {
             steps {
+                echo 'Checkout the exact Gitea revision that triggered this build.'
                 checkout scm
+                bat 'git rev-parse HEAD'
+                bat 'git status --short'
             }
         }
 
-        stage('Maven verify') {
-            steps {
-                bat 'mvn -B clean verify'
-            }
-        }
-
-        stage('JaCoCo coverage gate') {
-            steps {
-                bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts/aggregate-jacoco.ps1 -Root . -MinimumLine 95 -MinimumBranch 90'
-            }
-        }
-
-        stage('Archive executable applications') {
-            steps {
-                archiveArtifacts allowEmptyArchive: false, artifacts: 'eureka-server/target/eureka-server-1.0.0.jar,api-gateway/target/api-gateway-1.0.0.jar,identity-service/target/identity-service-1.0.0.jar,configuration-service/target/configuration-service-1.0.0.jar,ingestion-service/target/ingestion-service-1.0.0.jar,calculation-service/target/calculation-service-1.0.0.jar,reconciliation-service/target/reconciliation-service-1.0.0.jar,reporting-service/target/reporting-service-1.0.0.jar,notification-service/target/notification-service-1.0.0.jar'
-            }
-        }
-
-        stage('Podman image build') {
-            when { expression { params.ENABLE_CONTAINER_BUILD == true } }
-            steps {
-                bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\podman-images.ps1 -Operation build'
-            }
-        }
-
-        stage('Registry push') {
-            when { expression { params.ENABLE_IMAGE_PUSH == true && params.ENABLE_CONTAINER_BUILD == true } }
-            steps {
-                withCredentials([usernamePassword(credentialsId: 'container_registry', usernameVariable: 'REGISTRY_USER', passwordVariable: 'REGISTRY_PASSWORD')]) {
-                    bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\podman-images.ps1 -Operation push'
-                }
-            }
-        }
-
-        stage('DEV deployment') {
-            when {
-                allOf {
-                    expression { params.ENABLE_DEPLOY == true && params.ENABLE_CONTAINER_BUILD == true && params.ENABLE_IMAGE_PUSH == true }
-                    expression { params.DEPLOY_ENV == 'dev' }
-                }
-            }
+        stage('2. Set immutable image tag') {
             steps {
                 script {
-                    withCredentials([file(credentialsId: 'environment_variable_dev', variable: 'ENV_FILE')]) {
-                        bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\deploy-podman.ps1 -Environment dev -Action up'
-                    }
+                    env.IMAGE_TAG = "stage-${env.BUILD_NUMBER}"
+                }
+                echo "All nine images will use tag: ${env.IMAGE_TAG}"
+            }
+        }
+
+        stage('3. Maven validation') {
+            steps {
+                bat 'mvn -B validate'
+            }
+        }
+
+        stage('4. Maven compile (no tests)') {
+            steps {
+                bat 'mvn -B -DskipTests compile'
+            }
+        }
+
+        stage('5. Package executable JARs (tests intentionally skipped here)') {
+            steps {
+                bat 'mvn -B -Dmaven.test.skip=true clean package'
+                bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\verify-jars.ps1'
+                archiveArtifacts allowEmptyArchive: false, artifacts: '**/target/*.jar'
+            }
+        }
+
+        stage('6. Unit tests') {
+            steps {
+                // This is the separate test stage requested. It executes Surefire tests.
+                bat 'mvn -B test'
+            }
+        }
+
+        stage('7. JaCoCo coverage gate') {
+            steps {
+                bat 'mvn -B org.jacoco:jacoco-maven-plugin:0.8.13:report'
+                bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\check-coverage.ps1 -MinimumLine 95 -MinimumBranch 90'
+                archiveArtifacts allowEmptyArchive: true, artifacts: '**/target/site/jacoco/**'
+            }
+        }
+
+        stage('8. Build nine separate Podman images') {
+            when { expression { params.ENABLE_CONTAINER_BUILD } }
+            steps {
+                bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\build-images.ps1'
+                bat 'podman images --format "table {{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}"'
+            }
+        }
+
+        stage('9. Authenticate, push, pull and verify registry images') {
+            when {
+                expression {
+                    params.ENABLE_CONTAINER_BUILD && params.ENABLE_IMAGE_PUSH
+                }
+            }
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'container_registry',
+                    usernameVariable: 'REGISTRY_USER',
+                    passwordVariable: 'REGISTRY_PASSWORD'
+                )]) {
+                    bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\registry-publish-verify.ps1'
                 }
             }
         }
 
-        stage('STAGE deployment') {
+        stage('10. Deploy to STAGE') {
             when {
-                allOf {
-                    expression { params.ENABLE_DEPLOY == true && params.ENABLE_CONTAINER_BUILD == true && params.ENABLE_IMAGE_PUSH == true }
-                    expression { params.DEPLOY_ENV == 'stage' }
+                expression {
+                    params.ENABLE_CONTAINER_BUILD &&
+                        params.ENABLE_IMAGE_PUSH &&
+                        params.ENABLE_STAGE_DEPLOY
                 }
             }
             steps {
-                script {
-                    withCredentials([file(credentialsId: 'environment_variable_stage', variable: 'ENV_FILE')]) {
-                        bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\deploy-podman.ps1 -Environment stage -Action up'
-                    }
+                input message: "Deploy image ${env.IMAGE_TAG} to STAGE?", ok: 'Deploy to STAGE'
+                withCredentials([file(
+                    credentialsId: 'baseltrack-stage-env',
+                    variable: 'ENV_FILE'
+                )]) {
+                    bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\deploy-stage.ps1 -EnvFilePath "%ENV_FILE%"'
                 }
+            }
+        }
+
+        stage('11. Stage verification and evidence') {
+            when {
+                expression {
+                    params.ENABLE_CONTAINER_BUILD &&
+                        params.ENABLE_IMAGE_PUSH &&
+                        params.ENABLE_STAGE_DEPLOY
+                }
+            }
+            steps {
+                bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\verify-stage.ps1'
+                bat 'podman ps -a --format "table {{.Names}} {{.Image}} {{.Status}} {{.Ports}}"'
+                bat 'podman images --format "table {{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}"'
+                bat 'podman network ls'
             }
         }
     }
@@ -88,13 +148,14 @@ pipeline {
         always {
             junit allowEmptyResults: true, testResults: '**/target/surefire-reports/*.xml'
             junit allowEmptyResults: true, testResults: '**/target/failsafe-reports/*.xml'
-            archiveArtifacts allowEmptyArchive: true, artifacts: '**/target/site/jacoco/**, eureka-server/target/eureka-server-1.0.0.jar,api-gateway/target/api-gateway-1.0.0.jar,identity-service/target/identity-service-1.0.0.jar,configuration-service/target/configuration-service-1.0.0.jar,ingestion-service/target/ingestion-service-1.0.0.jar,calculation-service/target/calculation-service-1.0.0.jar,reconciliation-service/target/reconciliation-service-1.0.0.jar,reporting-service/target/reporting-service-1.0.0.jar,notification-service/target/notification-service-1.0.0.jar'
-        }
-        failure {
-            echo 'Build, tests or coverage gate failed. Deployment stages were not considered successful.'
+            archiveArtifacts allowEmptyArchive: true, artifacts: '**/target/site/jacoco/**, **/target/*.jar'
         }
         success {
-            echo 'CI verification completed. Container, push and deployment stages require explicit approved parameters.'
+            echo "BASELTRACK CI PIPELINE SUCCEEDED. Image tag: ${env.IMAGE_TAG}"
+            echo 'Image build, registry publish and Stage deployment require explicit parameters.'
+        }
+        failure {
+            echo 'BASELTRACK PIPELINE FAILED. Read the first failing stage and its command output.'
         }
     }
 }

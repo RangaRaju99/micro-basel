@@ -46,7 +46,7 @@ class GatewaySecurityContractTest {
                 "01234567890123456789012345678901".getBytes());
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
                 new JwtService(secret, "baseltrack", "baseltrack-api"),
-                new TargetedInternalRequestSigner(secret, secret, secret, secret, secret, secret, secret),
+                new TargetedInternalRequestSigner(secret),
                 mock(SessionVerificationClient.class),
                 new ObjectMapper(),
                 mock(RouteLocator.class));
@@ -65,7 +65,7 @@ class GatewaySecurityContractTest {
                 "01234567890123456789012345678901".getBytes());
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
                 new JwtService(secret, "baseltrack", "baseltrack-api"),
-                new TargetedInternalRequestSigner(secret, secret, secret, secret, secret, secret, secret),
+                new TargetedInternalRequestSigner(secret),
                 mock(SessionVerificationClient.class),
                 new ObjectMapper(),
                 mock(RouteLocator.class));
@@ -87,11 +87,42 @@ class GatewaySecurityContractTest {
         assertNull(exchange.getResponse().getStatusCode());
     }
 
+    @Test void swaggerUiAndConfigurationArePublicAndSanitizeUntrustedHeaders() {
+        String secret = Base64.getEncoder().encodeToString(
+                "01234567890123456789012345678901".getBytes());
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
+                new JwtService(secret, "baseltrack", "baseltrack-api"),
+                new TargetedInternalRequestSigner(secret),
+                mock(SessionVerificationClient.class),
+                new ObjectMapper(),
+                mock(RouteLocator.class));
+
+        for (String path : List.of("/swagger-ui/index.html", "/v3/api-docs/swagger-config")) {
+            MockServerWebExchange exchange = MockServerWebExchange.from(
+                    MockServerHttpRequest.get(path)
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer untrusted")
+                            .header("X-User-Id", "spoofed"));
+            AtomicBoolean continued = new AtomicBoolean();
+            WebFilterChain chain = forwarded -> {
+                continued.set(true);
+                assertFalse(forwarded.getRequest().getHeaders()
+                        .containsHeader(HttpHeaders.AUTHORIZATION));
+                assertFalse(forwarded.getRequest().getHeaders().containsHeader("X-User-Id"));
+                return Mono.empty();
+            };
+
+            filter.filter(exchange, chain).block();
+
+            assertTrue(continued.get(), path);
+            assertNull(exchange.getResponse().getStatusCode(), path);
+        }
+    }
+
     @Test void serviceOpenApiDocumentIsPublicWithoutBearerToken() {
         String secret = Base64.getEncoder().encodeToString(
                 "01234567890123456789012345678901".getBytes());
         TargetedInternalRequestSigner signer =
-                new TargetedInternalRequestSigner(secret, secret, secret, secret, secret, secret, secret);
+                new TargetedInternalRequestSigner(secret);
         JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
                 new JwtService(secret, "baseltrack", "baseltrack-api"),
                 signer,

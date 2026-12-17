@@ -22,6 +22,7 @@ import com.baseltrack.entity.PasswordResetToken;
 import com.baseltrack.entity.User;
 import com.baseltrack.entity.UserAccessCode;
 import com.baseltrack.exception.InvalidCredentialsException;
+import com.baseltrack.exception.InvalidRequestException;
 import com.baseltrack.mapper.IdentityMapper;
 import com.baseltrack.repository.PasswordPolicyRepository;
 import com.baseltrack.repository.PasswordResetTokenRepository;
@@ -32,12 +33,14 @@ import com.baseltrack.security.GatewayPrincipal;
 import com.baseltrack.service.AuditService;
 import com.baseltrack.service.AuthService;
 import com.baseltrack.util.TokenHasher;
+import jakarta.validation.Validation;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -79,7 +82,7 @@ class AccessCodeServiceImplTest {
     }
 
     @Test
-    void generatesUniquePlaintextCodesButPersistsOnlyBcryptHashes() {
+    void generatesOneHundredUniquePlaintextCodesButPersistsOnlyBcryptHashes() {
         User user = user();
         authenticateAdmin();
         when(users.findByUsername("alice")).thenReturn(Optional.of(user));
@@ -89,21 +92,72 @@ class AccessCodeServiceImplTest {
         when(accessCodes.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.generateBatch(
-                new GenerateAccessCodeBatchRequest("alice", AccessCodePurpose.LOGIN, 5, false),
+                new GenerateAccessCodeBatchRequest("alice", AccessCodePurpose.LOGIN, 100, false),
                 "trace-generate");
 
-        assertEquals(5, result.codes().size());
-        assertEquals(5, result.codes().stream().collect(Collectors.toSet()).size());
+        assertEquals(100, result.codes().size());
+        assertEquals(100, result.codes().stream().collect(Collectors.toSet()).size());
         assertEquals(12, result.codes().get(0).length());
         ArgumentCaptor<List<UserAccessCode>> saved = ArgumentCaptor.forClass(List.class);
         verify(accessCodes).saveAll(saved.capture());
-        assertEquals(5, saved.getValue().size());
+        assertEquals(100, saved.getValue().size());
         for (int index = 0; index < result.codes().size(); index++) {
             assertNotEquals(result.codes().get(index), saved.getValue().get(index).getCodeHash());
             assertEquals("bcrypt:" + result.codes().get(index),
                     saved.getValue().get(index).getCodeHash());
             assertEquals(AccessCodePurpose.LOGIN, saved.getValue().get(index).getPurpose());
         }
+    }
+
+    @Test
+    void requestValidationAllowsOneHundredCodesAndRejectsOneHundredOne() {
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            var maximumBatch = new GenerateAccessCodeBatchRequest(
+                    "alice", AccessCodePurpose.LOGIN, 100, false);
+            var oversizedBatch = new GenerateAccessCodeBatchRequest(
+                    "alice", AccessCodePurpose.LOGIN, 101, false);
+
+            assertTrue(validator.validate(maximumBatch).isEmpty());
+            assertTrue(validator.validate(oversizedBatch).stream()
+                    .anyMatch(violation -> violation.getPropertyPath().toString().equals("count")));
+        }
+    }
+
+    @Test
+    void rejectsBatchThatWouldExceedOneHundredActiveCodes() {
+        User user = user();
+        authenticateAdmin();
+        when(users.findByUsername("alice")).thenReturn(Optional.of(user));
+        when(accessCodes.findUnconsumedForUpdate(1L, AccessCodePurpose.LOGIN))
+                .thenReturn(IntStream.range(0, 100)
+                        .mapToObj(index -> code(AccessCodePurpose.LOGIN, "bcrypt:existing-" + index))
+                        .toList());
+
+        assertThrows(InvalidRequestException.class, () -> service.generateBatch(
+                new GenerateAccessCodeBatchRequest("alice", AccessCodePurpose.LOGIN, 1, false),
+                "trace-over-limit"));
+
+        verify(encoder, never()).encode(any(String.class));
+        verify(accessCodes, never()).saveAll(anyList());
+    }
+
+    @Test
+    void statusUsesUnlockedUserLookupForReadOnlyTransaction() {
+        when(users.findByUsernameWithoutLock("alice")).thenReturn(Optional.of(user()));
+        when(accessCodes.findAllByUserIdAndPurposeOrderByCreatedAtDesc(
+                1L, AccessCodePurpose.PASSWORD_RESET)).thenReturn(List.of());
+
+        var result = service.status("alice", AccessCodePurpose.PASSWORD_RESET);
+
+        assertEquals("alice", result.employeeId());
+        assertEquals(AccessCodePurpose.PASSWORD_RESET, result.purpose());
+        assertEquals(0, result.unused());
+        assertEquals(0, result.used());
+        assertEquals(0, result.expired());
+        assertEquals(0, result.revoked());
+        verify(users).findByUsernameWithoutLock("alice");
+        verify(users, never()).findByUsername("alice");
     }
 
     @Test

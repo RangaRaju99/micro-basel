@@ -13,26 +13,17 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.UUID;
 
 @Configuration
 public class FeignConfig {
     private final InternalRequestSigner signer;
-    private final byte[] configurationSigningKey;
     private final String serviceName;
 
     public FeignConfig(InternalRequestSigner signer,
-                       @Value("${identity.configuration-signing-secret}") String configurationSigningSecret,
                        @Value("${spring.application.name}") String serviceName) {
         this.signer = signer;
-        byte[] decoded=Base64.getDecoder().decode(configurationSigningSecret);
-        if(decoded.length<32)throw new IllegalArgumentException("Identity-to-Configuration signing secret must decode to at least 32 bytes");
-        this.configurationSigningKey=decoded;
         this.serviceName = serviceName;
     }
 
@@ -54,7 +45,7 @@ public class FeignConfig {
             String target = template.feignTarget().name();
             String timestamp = Long.toString(Instant.now().toEpochMilli());
             String nonce = UUID.randomUUID().toString();
-            String signature = sign(template.method(), template.url(), template.queryLine(), target, serviceName,
+            String signature = signer.sign(template.method(), template.url(), template.queryLine(), target, serviceName,
                     timestamp, nonce, userId, username, roles, permissions, bankIds, sessionId, correlationId);
 
             removeUntrustedHeaders(template);
@@ -83,19 +74,6 @@ public class FeignConfig {
         return new FeignErrorDecoder();
     }
 
-    private String sign(String... values) {
-        try {
-            Mac mac=Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(configurationSigningKey,"HmacSHA256"));
-            for(String value:values){
-                byte[] bytes=value==null?new byte[0]:value.getBytes(StandardCharsets.UTF_8);
-                mac.update(intBytes(bytes.length));
-                mac.update(bytes);
-            }
-            return Base64.getEncoder().encodeToString(mac.doFinal());
-        } catch(Exception e){throw new IllegalStateException("Identity-to-Configuration signature unavailable",e);}
-    }
-    private static byte[] intBytes(int value){return new byte[]{(byte)(value>>>24),(byte)(value>>>16),(byte)(value>>>8),(byte)value};}
     private static GatewayPrincipal principal() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         return authentication != null && authentication.getPrincipal() instanceof GatewayPrincipal principal

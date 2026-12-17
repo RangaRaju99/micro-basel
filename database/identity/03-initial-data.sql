@@ -77,5 +77,5 @@ SELECT role.id, permission.id
 FROM identity_schema.roles AS role
 JOIN identity_schema.permissions AS permission
   ON permission.code = 'USER_ACCESS_CODE_MANAGE'
-WHERE role.name = 'ADMIN'
+WHERE role.name IN ('ADMIN', 'Super Admin')
 ON CONFLICT DO NOTHING;

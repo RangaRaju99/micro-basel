@@ -111,7 +111,6 @@ class SessionVerificationClientTest {
     }
 
     private TargetedInternalRequestSigner signer() {
-        return new TargetedInternalRequestSigner(
-                SECRET, SECRET, SECRET, SECRET, SECRET, SECRET, SECRET);
+        return new TargetedInternalRequestSigner(SECRET);
     }
 }

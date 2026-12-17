@@ -15,29 +15,19 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Verifies and signs trusted internal requests with a secret separate from JWT_SECRET. */
 @Component
 public class InternalRequestSigner {
     private static final long MAX_AGE_MS = 300_000L;
+    private static final Set<String> ALLOWED_CALLERS = Set.of("api-gateway", "calculation-service");
     private final SecretKey key;
-    private final Map<String, SecretKey> verificationKeys;
     private final ConcurrentHashMap<String, Long> replayCache = new ConcurrentHashMap<>();
 
-    public InternalRequestSigner(
-            @Value("${internal-signing.secret}") String gatewaySecret,
-            @Value("${reconciliation.internal-signing.calculation-secret:}") String calculationSecret) {
-        this.key = decode(gatewaySecret, "Gateway-to-Reconciliation signing secret");
-        Map<String, SecretKey> keys = new HashMap<>();
-        keys.put("api-gateway", key);
-        if (calculationSecret != null && !calculationSecret.isBlank()) {
-            keys.put("calculation-service", decode(
-                    calculationSecret, "Calculation-to-Reconciliation signing secret"));
-        }
-        this.verificationKeys = Map.copyOf(keys);
+    public InternalRequestSigner(@Value("${internal-signing.secret}") String secret) {
+        this.key = decode(secret, "Internal signing secret");
     }
 
     public void verify(HttpServletRequest request, String expectedTarget) {
@@ -49,8 +39,7 @@ public class InternalRequestSigner {
         String nonce = required(request, HeaderConstants.INTERNAL_NONCE);
         String signature = required(request, HeaderConstants.INTERNAL_SIGNATURE);
 
-        SecretKey callerKey = verificationKeys.get(caller);
-        if (callerKey == null || !"reconciliation-service".equals(expectedTarget)
+        if (!ALLOWED_CALLERS.contains(caller) || !"reconciliation-service".equals(expectedTarget)
                 || !expectedTarget.equals(target)) {
             throw new IllegalArgumentException("Untrusted internal caller");
         }
@@ -68,7 +57,7 @@ public class InternalRequestSigner {
             throw new IllegalArgumentException("Invalid internal nonce");
         }
 
-        String expected = sign(callerKey, method, path, request.getQueryString(), target, caller, timestamp, nonce,
+        String expected = sign(key, method, path, request.getQueryString(), target, caller, timestamp, nonce,
                 value(request, HeaderConstants.USER_ID),
                 value(request, HeaderConstants.USERNAME),
                 value(request, HeaderConstants.ROLES),

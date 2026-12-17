@@ -28,69 +28,49 @@ $serviceSettings = @{
         PortVariable = "GATEWAY_PORT"; DefaultPort = 8080
         Required = @(
             "JWT_SECRET", "JWT_ISSUER", "JWT_AUDIENCE",
-            "GATEWAY_TO_IDENTITY_SIGNING_KEY", "GATEWAY_TO_CONFIGURATION_SIGNING_KEY",
-            "GATEWAY_TO_INGESTION_SIGNING_KEY", "GATEWAY_TO_CALCULATION_SIGNING_KEY",
-            "GATEWAY_TO_RECONCILIATION_SIGNING_KEY", "GATEWAY_TO_REPORTING_SIGNING_KEY",
-            "GATEWAY_TO_NOTIFICATION_SIGNING_KEY"
+            "SERVICE_SIGNING_SECRET"
         ); SensitiveAllowed = @(
-            "JWT_SECRET", "GATEWAY_TO_IDENTITY_SIGNING_KEY",
-            "GATEWAY_TO_CONFIGURATION_SIGNING_KEY", "GATEWAY_TO_INGESTION_SIGNING_KEY",
-            "GATEWAY_TO_CALCULATION_SIGNING_KEY", "GATEWAY_TO_RECONCILIATION_SIGNING_KEY",
-            "GATEWAY_TO_REPORTING_SIGNING_KEY", "GATEWAY_TO_NOTIFICATION_SIGNING_KEY"
+            "JWT_SECRET", "SERVICE_SIGNING_SECRET"
         )
     }
     "identity-service" = @{
         PortVariable = "IDENTITY_SERVICE_PORT"; DefaultPort = 8081
         Required = @(
             "DB_URL", "DB_USERNAME", "DB_PASSWORD", "JWT_SECRET", "JWT_ISSUER",
-            "JWT_AUDIENCE", "GATEWAY_TO_IDENTITY_SIGNING_KEY",
-            "IDENTITY_TO_CONFIGURATION_SIGNING_KEY"
+            "JWT_AUDIENCE", "SERVICE_SIGNING_SECRET"
         ); SensitiveAllowed = @(
-            "JWT_SECRET", "GATEWAY_TO_IDENTITY_SIGNING_KEY",
-            "IDENTITY_TO_CONFIGURATION_SIGNING_KEY"
+            "JWT_SECRET", "SERVICE_SIGNING_SECRET"
         )
     }
     "configuration-service" = @{
         PortVariable = "CONFIGURATION_SERVICE_PORT"; DefaultPort = 8082
-        Required = @(
-            "DB_URL", "DB_USERNAME", "DB_PASSWORD", "GATEWAY_TO_CONFIGURATION_SIGNING_KEY",
-            "IDENTITY_TO_CONFIGURATION_SIGNING_KEY"
-        ); SensitiveAllowed = @(
-            "GATEWAY_TO_CONFIGURATION_SIGNING_KEY", "IDENTITY_TO_CONFIGURATION_SIGNING_KEY"
-        )
+        Required = @("DB_URL", "DB_USERNAME", "DB_PASSWORD", "SERVICE_SIGNING_SECRET")
+        SensitiveAllowed = @("SERVICE_SIGNING_SECRET")
     }
     "ingestion-service" = @{
         PortVariable = "INGESTION_SERVICE_PORT"; DefaultPort = 8083
-        Required = @("DB_URL", "DB_USERNAME", "DB_PASSWORD", "GATEWAY_TO_INGESTION_SIGNING_KEY")
-        SensitiveAllowed = @("GATEWAY_TO_INGESTION_SIGNING_KEY")
+        Required = @("DB_URL", "DB_USERNAME", "DB_PASSWORD", "SERVICE_SIGNING_SECRET")
+        SensitiveAllowed = @("SERVICE_SIGNING_SECRET")
     }
     "reconciliation-service" = @{
         PortVariable = "RECONCILIATION_SERVICE_PORT"; DefaultPort = 8085
-        Required = @(
-            "DB_URL", "DB_USERNAME", "DB_PASSWORD", "GATEWAY_TO_RECONCILIATION_SIGNING_KEY",
-            "CALCULATION_TO_RECONCILIATION_SIGNING_KEY"
-        ); SensitiveAllowed = @(
-            "GATEWAY_TO_RECONCILIATION_SIGNING_KEY", "CALCULATION_TO_RECONCILIATION_SIGNING_KEY"
-        )
+        Required = @("DB_URL", "DB_USERNAME", "DB_PASSWORD", "SERVICE_SIGNING_SECRET")
+        SensitiveAllowed = @("SERVICE_SIGNING_SECRET")
     }
     "calculation-service" = @{
         PortVariable = "CALCULATION_SERVICE_PORT"; DefaultPort = 8084
-        Required = @(
-            "DB_URL", "DB_USERNAME", "DB_PASSWORD", "GATEWAY_TO_CALCULATION_SIGNING_KEY",
-            "CALCULATION_TO_RECONCILIATION_SIGNING_KEY"
-        ); SensitiveAllowed = @(
-            "GATEWAY_TO_CALCULATION_SIGNING_KEY", "CALCULATION_TO_RECONCILIATION_SIGNING_KEY"
-        )
+        Required = @("DB_URL", "DB_USERNAME", "DB_PASSWORD", "SERVICE_SIGNING_SECRET")
+        SensitiveAllowed = @("SERVICE_SIGNING_SECRET")
     }
     "reporting-service" = @{
         PortVariable = "REPORTING_SERVICE_PORT"; DefaultPort = 8086
-        Required = @("DB_URL", "DB_USERNAME", "DB_PASSWORD", "GATEWAY_TO_REPORTING_SIGNING_KEY")
-        SensitiveAllowed = @("GATEWAY_TO_REPORTING_SIGNING_KEY")
+        Required = @("DB_URL", "DB_USERNAME", "DB_PASSWORD", "SERVICE_SIGNING_SECRET")
+        SensitiveAllowed = @("SERVICE_SIGNING_SECRET")
     }
     "notification-service" = @{
         PortVariable = "NOTIFICATION_SERVICE_PORT"; DefaultPort = 8087
-        Required = @("DB_URL", "DB_USERNAME", "DB_PASSWORD", "GATEWAY_TO_NOTIFICATION_SIGNING_KEY")
-        SensitiveAllowed = @("GATEWAY_TO_NOTIFICATION_SIGNING_KEY")
+        Required = @("DB_URL", "DB_USERNAME", "DB_PASSWORD", "SERVICE_SIGNING_SECRET")
+        SensitiveAllowed = @("SERVICE_SIGNING_SECRET")
     }
 }
 
@@ -220,14 +200,7 @@ try {
         [Environment]::SetEnvironmentVariable($name, $null, "Process")
     }
 
-    $allManagedSecrets = @(
-        "BASELTRACK_SECRET", "JWT_SECRET",
-        "GATEWAY_TO_IDENTITY_SIGNING_KEY", "GATEWAY_TO_CONFIGURATION_SIGNING_KEY",
-        "GATEWAY_TO_INGESTION_SIGNING_KEY", "GATEWAY_TO_CALCULATION_SIGNING_KEY",
-        "GATEWAY_TO_RECONCILIATION_SIGNING_KEY", "GATEWAY_TO_REPORTING_SIGNING_KEY",
-        "GATEWAY_TO_NOTIFICATION_SIGNING_KEY", "IDENTITY_TO_CONFIGURATION_SIGNING_KEY",
-        "CALCULATION_TO_RECONCILIATION_SIGNING_KEY"
-    )
+    $allManagedSecrets = @("BASELTRACK_SECRET", "JWT_SECRET", "SERVICE_SIGNING_SECRET")
     $sensitiveAllowlist = $serviceSettings[$Service].SensitiveAllowed
     foreach ($name in $allManagedSecrets) {
         if ($sensitiveAllowlist -notcontains $name -and

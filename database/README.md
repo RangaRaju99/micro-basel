@@ -1,63 +1,9 @@
-# BaselTrack database
+# BaselTrack database reference
 
-One PostgreSQL database is used with seven service-owned schemas. Application startup does not
-change the database; database scripts require explicit review and approval before execution.
-
-## Local initialization
-
-Read-only inspection initially found only the `public` schema. The user approved and ran the local
-initializer; it committed the seven BaselTrack schemas, 80 tables, indexes, migrations, and
-reference data. It created no employee accounts, banks, role-permission grants, or database roles.
-
-The idempotent initializer can be used again only after explicit approval:
-
-```powershell
-.\scripts\initialize-baseltrack.ps1 -Approved
-```
-
-The PowerShell wrapper reads the existing `.env` without printing credentials, restricts the target
-to `localhost:5432/baseltrack`, discovers `psql` from `PATH`, `PSQL_PATH`, or the verified
-PostgreSQL 18 path, and runs `initialize-baseltrack.sql`. The initial 23-script run completed successfully. The current entrypoint includes the
-subsequently approved RBAC migration and the new JPA auditing migration bodies. Those JPA auditing
-changes have not been executed against a database. Do not pass
-`-Approved` again unless the target changes are reviewed and authorized.
-
-The SQL entrypoint runs 25 SQL includes and seven JPA auditing migration bodies in this order:
-
-1. Seven schema creation statements.
-2. The seven service base-table scripts for the 85 current entity tables.
-3. Identity authentication/outbox, Calculation batch/history, and Reconciliation uniqueness/
-   optimistic-locking migrations.
-4. The seven additive service-local JPA auditing migration bodies, inside the initializer's
-   transaction.
-5. The seven service index scripts.
-6. Identity permission/password-policy/reference-role data and Configuration module data.
-7. The narrow-RBAC migration, which deactivates the legacy broad `REPORT_UPDATE` and
-   `WORKFLOW_UPDATE` codes.
-
-All includes and migration bodies run inside one transaction with psql `ON_ERROR_STOP`; a failed
-statement aborts the initialization. The entrypoint intentionally does not create database roles
-or grants.
-
-`02-create-database-roles.sql` and `03-grant-schema-permissions.sql` are for a production
-per-service-account model and are not part of local initialization. The existing
-`04-grant-local-shared-account.sql` requires a pre-created `baseltrack_app` role; it is not needed
-when using the currently configured `postgres` account. The application-account choice must be
-confirmed before launching services because `postgres` is a superuser.
-
-Run read-only catalog verification separately:
-
-```powershell
-.\scripts\check-db-readiness.ps1 -ReadOnly
-```
-
-The five SQL scripts in `verification/` also remain read-only.
-
-The current Identity initial data defines 103 permission codes. The approved local migration has
-been applied and verified, leaving 101 active codes and two inactive legacy codes. The scripts do
-not grant permissions to roles or create employee accounts. Role-permission assignments and
-development employee accounts require separately approved mappings; see
-`docs/RBAC_PERMISSION_MATRIX.md` and `docs/SWAGGER_RUNTIME_CREDENTIAL_CHECKLIST.md`.
+BaselTrack uses one PostgreSQL database with seven service-owned schemas.
+Application startup validates the schema; it does not create or update it.
+For ordered first-time setup, execution locations, and repeat startup commands,
+use the canonical [runbook index](../docs/runbooks/README.md).
 
 ## Schema ownership
 
@@ -71,22 +17,51 @@ development employee accounts require separately approved mappings; see
 | reporting-service | reporting_schema |
 | notification-service | notification_schema |
 
-Production deployments should use separately managed least-privilege service accounts, not the
-local shared account. A local shared account across all seven schemas does not provide
-database-enforced service isolation. The currently configured `postgres` superuser is especially
-privileged and should be treated as a local-only choice.
-Application properties use `validate`, never create or update.
+## Baseline and verification files
 
-## Environment
+- [`initialize-baseltrack.sql`](./initialize-baseltrack.sql) is the local
+  `psql` entrypoint. It includes the schema/table scripts, baseline data,
+  auditing columns, indexes, and current migrations in one guarded transaction.
+- [`initialize-baseltrack-remote.sql`](./initialize-baseltrack-remote.sql) is
+  the standalone PostgreSQL script for an approved remote development
+  database. Run it in the database client specified by the
+  [remote runbook](../docs/runbooks/remote/README.md).
+- [`verify-baseltrack-remote.sql`](./verify-baseltrack-remote.sql) and the
+  read-only scripts in [`verification/`](./verification/) inspect schemas and
+  database state; they do not repair or modify it.
 
-For local development set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_URL`, `DB_USERNAME`, and
-`DB_PASSWORD` for the one approved application account. The same account is used by all services.
-Pool values may use `DB_POOL_MAX_SIZE`, `DB_POOL_MIN_IDLE`, and `DB_CONNECTION_TIMEOUT`.
+Both baseline initializers refuse to run when a BaselTrack schema already
+exists. Never rerun a baseline to apply a later change.
 
-## Verification
+## Existing databases and additive migrations
 
-Run the scripts in `verification/` with an approved PostgreSQL client. They are read-only and do not
-modify schemas, tables, constraints, indexes, or grants.
+For an existing database, determine which reviewed migrations have already
+been applied before deploying code that depends on them. Do not apply a
+migration twice unless its own instructions explicitly support that.
 
-The local grant script is prepared only; it has not been executed. Review all SQL and obtain
-authorization before applying it to any database.
+- [`identity/07-user-access-codes.sql`](./identity/07-user-access-codes.sql)
+  creates the administrator-issued OTP tables and permission.
+- JPA auditing migrations add the service audit columns when absent:
+  [`identity/08-jpa-auditing.sql`](./identity/08-jpa-auditing.sql),
+  [`configuration/04-jpa-auditing.sql`](./configuration/04-jpa-auditing.sql),
+  [`ingestion/03-jpa-auditing.sql`](./ingestion/03-jpa-auditing.sql),
+  [`calculation/05-jpa-auditing.sql`](./calculation/05-jpa-auditing.sql),
+  [`reconciliation/05-jpa-auditing.sql`](./reconciliation/05-jpa-auditing.sql),
+  [`reporting/03-jpa-auditing.sql`](./reporting/03-jpa-auditing.sql), and
+  [`notification/03-jpa-auditing.sql`](./notification/03-jpa-auditing.sql).
+
+Apply migrations using an authorized database owner/account. The application
+runtime account must have the required table and sequence privileges. The
+baseline scripts do not create database roles or grant privileges.
+
+## Runtime account
+
+All seven database-backed services currently use the same configured
+`DB_USERNAME` and `DB_PASSWORD`. The local shared account does not provide
+database-enforced service isolation. The configured `postgres` superuser is
+for local development only; shared environments should use DBA-managed
+least-privilege accounts. Role and grant SQL files are optional DBA
+operations, not part of baseline setup.
+
+Keep database credentials in ignored environment files; do not put passwords
+in SQL, commands, logs, or source control.

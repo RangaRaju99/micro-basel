@@ -15,19 +15,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 class InternalRequestSignerCallerKeyTest {
-    private static final String GATEWAY_SECRET = secret((byte) 1);
-    private static final String IDENTITY_SECRET = secret((byte) 2);
+    private static final String SHARED_SECRET = secret((byte) 1);
 
     @Test
-    void acceptsIdentityRequestsOnlyWithTheIdentityToConfigurationKey() throws Exception {
-        InternalRequestSigner signer = new InternalRequestSigner(GATEWAY_SECRET, IDENTITY_SECRET);
+    void acceptsAllowedIdentityRequestsWithTheSharedKey() throws Exception {
+        InternalRequestSigner signer = new InternalRequestSigner(SHARED_SECRET);
         assertDoesNotThrow(() -> signer.verify(
-                request(IDENTITY_SECRET, "identity-service", "identity-nonce"),
+                request(SHARED_SECRET, "identity-service", "identity-nonce"),
                 "configuration-service"));
+    }
 
-        InternalRequestSigner gatewayOnly = new InternalRequestSigner(GATEWAY_SECRET, "");
-        assertThrows(IllegalArgumentException.class, () -> gatewayOnly.verify(
-                request(IDENTITY_SECRET, "identity-service", "identity-nonce-2"),
+    @Test
+    void rejectsCallerOutsideAllowlistEvenWhenItHasTheSharedKey() throws Exception {
+        InternalRequestSigner signer = new InternalRequestSigner(SHARED_SECRET);
+        assertThrows(IllegalArgumentException.class, () -> signer.verify(
+                request(SHARED_SECRET, "reporting-service", "untrusted-caller-nonce"),
                 "configuration-service"));
     }
 

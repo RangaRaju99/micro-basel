@@ -21,21 +21,8 @@ function Set-BaselTrackEnvironment {
         throw "Environment credential file was not found"
     }
 
-    $signingKeys = @(
-        "GATEWAY_TO_IDENTITY_SIGNING_KEY",
-        "GATEWAY_TO_CONFIGURATION_SIGNING_KEY",
-        "GATEWAY_TO_INGESTION_SIGNING_KEY",
-        "GATEWAY_TO_CALCULATION_SIGNING_KEY",
-        "GATEWAY_TO_RECONCILIATION_SIGNING_KEY",
-        "GATEWAY_TO_REPORTING_SIGNING_KEY",
-        "GATEWAY_TO_NOTIFICATION_SIGNING_KEY",
-        "IDENTITY_TO_CONFIGURATION_SIGNING_KEY",
-        "CALCULATION_TO_RECONCILIATION_SIGNING_KEY",
-        "REPORTING_TO_CALCULATION_SIGNING_KEY",
-        "REPORTING_TO_IDENTITY_SIGNING_KEY",
-        "NOTIFICATION_TO_IDENTITY_SIGNING_KEY"
-    )
-    $managedSecrets = @("BASELTRACK_SECRET", "JWT_SECRET") + $signingKeys
+    $managedSecrets = @("BASELTRACK_SECRET", "JWT_SECRET", "SERVICE_SIGNING_SECRET")
+    $obsoleteSigningVariablePattern = '^[A-Z]+_TO_[A-Z]+_SIGNING_KEY$'
     foreach ($name in $managedSecrets) {
         [Environment]::SetEnvironmentVariable($name, $null, "Process")
     }
@@ -51,6 +38,10 @@ function Set-BaselTrackEnvironment {
         [Environment]::SetEnvironmentVariable($name, $null, "Process")
     }
     foreach ($name in [Environment]::GetEnvironmentVariables("Process").Keys) {
+        if ($name -match $obsoleteSigningVariablePattern) {
+            [Environment]::SetEnvironmentVariable([string]$name, $null, "Process")
+            continue
+        }
         if ($name -match '^(DB_|IDENTITY_DB_(USERNAME|PASSWORD)$|CONFIGURATION_DB_(USERNAME|PASSWORD)$|INGESTION_DB_(USERNAME|PASSWORD)$|CALCULATION_DB_(USERNAME|PASSWORD)$|RECONCILIATION_DB_(USERNAME|PASSWORD)$|REPORTING_DB_(USERNAME|PASSWORD)$|NOTIFICATION_DB_(USERNAME|PASSWORD)$)') {
             [Environment]::SetEnvironmentVariable([string]$name, $null, "Process")
         }
@@ -74,6 +65,9 @@ function Set-BaselTrackEnvironment {
         if ($values.ContainsKey($name)) {
             throw "Duplicate environment variable in credential file: $name"
         }
+        if ($name -match $obsoleteSigningVariablePattern) {
+            continue
+        }
         if ($value.Length -ge 2 -and
             (($value[0] -eq '"' -and $value[$value.Length - 1] -eq '"') -or
              ($value[0] -eq "'" -and $value[$value.Length - 1] -eq "'"))) {
@@ -83,7 +77,8 @@ function Set-BaselTrackEnvironment {
     }
 
     $masterBytes = $null
-    if ($TargetService -ne "eureka-server") {
+    $requiresJwt = $TargetService -in @("api-gateway", "identity-service", "compose")
+    if ($requiresJwt) {
         $masterText = $values["BASELTRACK_SECRET"]
         if ([string]::IsNullOrWhiteSpace($masterText)) {
             throw "BASELTRACK_SECRET is required in the environment credential file"
@@ -98,22 +93,40 @@ function Set-BaselTrackEnvironment {
             throw "BASELTRACK_SECRET must decode to at least 32 bytes"
         }
     }
+    $serviceSigningSecret = $null
+    $serviceSigningBytes = $null
+    if ($TargetService -ne "eureka-server") {
+        $serviceSigningSecret = $values["SERVICE_SIGNING_SECRET"]
+        if ([string]::IsNullOrWhiteSpace($serviceSigningSecret)) {
+            throw "SERVICE_SIGNING_SECRET is required in the environment credential file"
+        }
+        try {
+            $serviceSigningBytes = [Convert]::FromBase64String($serviceSigningSecret)
+        }
+        catch {
+            throw "SERVICE_SIGNING_SECRET must be valid Base64"
+        }
+        if ($serviceSigningBytes.Length -lt 32) {
+            throw "SERVICE_SIGNING_SECRET must decode to at least 32 bytes"
+        }
+    }
 
     $keyAssignments = @{
-        "api-gateway" = @("JWT_SECRET") + $signingKeys[0..6]
-        "identity-service" = @("JWT_SECRET", $signingKeys[0], $signingKeys[7], $signingKeys[9], $signingKeys[10])
-        "configuration-service" = @($signingKeys[1], $signingKeys[7])
-        "ingestion-service" = @($signingKeys[2])
-        "calculation-service" = @($signingKeys[3], $signingKeys[8], $signingKeys[9])
-        "reconciliation-service" = @($signingKeys[4], $signingKeys[8])
-        "reporting-service" = @($signingKeys[5], $signingKeys[9], $signingKeys[10])
-        "notification-service" = @($signingKeys[6], $signingKeys[11])
+        "api-gateway" = @("JWT_SECRET", "SERVICE_SIGNING_SECRET")
+        "identity-service" = @("JWT_SECRET", "SERVICE_SIGNING_SECRET")
+        "configuration-service" = @("SERVICE_SIGNING_SECRET")
+        "ingestion-service" = @("SERVICE_SIGNING_SECRET")
+        "calculation-service" = @("SERVICE_SIGNING_SECRET")
+        "reconciliation-service" = @("SERVICE_SIGNING_SECRET")
+        "reporting-service" = @("SERVICE_SIGNING_SECRET")
+        "notification-service" = @("SERVICE_SIGNING_SECRET")
         "eureka-server" = @()
-        "compose" = @("JWT_SECRET") + $signingKeys
+        "compose" = @("JWT_SECRET", "SERVICE_SIGNING_SECRET")
     }
 
     foreach ($name in $values.Keys) {
         if ($name -eq "BASELTRACK_SECRET" -or $managedSecrets -contains $name -or
+            $name -match $obsoleteSigningVariablePattern -or
             $name -match '^(IDENTITY|CONFIGURATION|INGESTION|CALCULATION|RECONCILIATION|REPORTING|NOTIFICATION)_DB_(USERNAME|PASSWORD)$') {
             continue
         }
@@ -146,11 +159,12 @@ function Set-BaselTrackEnvironment {
 
     if ($TargetService -ne "eureka-server") {
         foreach ($name in $keyAssignments[$TargetService]) {
+            if ($name -eq "SERVICE_SIGNING_SECRET") {
+                [Environment]::SetEnvironmentVariable($name, $serviceSigningSecret, "Process")
+                continue
+            }
             if ($name -eq "JWT_SECRET") {
                 $label = "BaselTrack/v1/jwt/HS256"
-            }
-            else {
-                $label = "BaselTrack/v1/internal/$name"
             }
             $salt = [Text.Encoding]::UTF8.GetBytes("BaselTrack/HKDF-SHA256/v1")
             $extractor = New-Object System.Security.Cryptography.HMACSHA256
@@ -172,6 +186,9 @@ function Set-BaselTrackEnvironment {
 
     if ($null -ne $masterBytes) {
         [Array]::Clear($masterBytes, 0, $masterBytes.Length)
+    }
+    if ($null -ne $serviceSigningBytes) {
+        [Array]::Clear($serviceSigningBytes, 0, $serviceSigningBytes.Length)
     }
     if (-not [string]::IsNullOrWhiteSpace($ExportFile)) {
         if (-not [System.IO.Path]::IsPathRooted($ExportFile)) {

@@ -78,9 +78,6 @@ class FeignConfigTest {
 
     private static InternalRequestSigner signer() {
         String inbound = Base64.getEncoder().encodeToString(new byte[32]);
-        byte[] outboundBytes = new byte[32];
-        outboundBytes[0] = 1;
-        String outbound = Base64.getEncoder().encodeToString(outboundBytes);
-        return new InternalRequestSigner(inbound, outbound);
+        return new InternalRequestSigner(inbound);
     }
 }

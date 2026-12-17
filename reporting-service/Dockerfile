@@ -3,5 +3,5 @@ RUN addgroup -S spring && adduser -S spring -G spring
 WORKDIR /app
 COPY --chown=spring:spring reporting-service/target/reporting-service-1.0.0.jar app.jar
 USER spring:spring
-EXPOSE 8086
+EXPOSE 9027
 ENTRYPOINT ["java","-XX:MaxRAMPercentage=75.0","-Djava.io.tmpdir=/tmp","-jar","/app/app.jar"]

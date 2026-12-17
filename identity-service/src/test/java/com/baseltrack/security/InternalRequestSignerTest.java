@@ -18,11 +18,8 @@ class InternalRequestSignerTest {
     private final InternalRequestSigner signer = new InternalRequestSigner(SECRET);
 
     @Test
-    void acceptsReportingCallerWithDedicatedKey() {
-        String reportingSecret = Base64.getEncoder().encodeToString(
-                "reporting-caller-dedicated-key-32-bytes".getBytes());
-        InternalRequestSigner callerAware = new InternalRequestSigner(
-                SECRET, reportingSecret, "");
+    void acceptsAllowedReportingCallerWithSharedKey() {
+        InternalRequestSigner callerAware = new InternalRequestSigner(SECRET);
         MockHttpServletRequest request = new MockHttpServletRequest("POST",
                 "/internal/employees/eligibility");
         String timestamp = Long.toString(Instant.now().toEpochMilli());

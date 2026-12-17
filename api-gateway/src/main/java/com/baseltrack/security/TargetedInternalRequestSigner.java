@@ -9,34 +9,28 @@ import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
-import java.util.Map;
+import java.util.Set;
 
 @Component
 public class TargetedInternalRequestSigner {
-    private final Map<String, byte[]> keys;
+    private static final Set<String> ALLOWED_TARGETS = Set.of(
+            "identity-service",
+            "configuration-service",
+            "ingestion-service",
+            "calculation-service",
+            "reconciliation-service",
+            "reporting-service",
+            "notification-service");
+    private final byte[] key;
 
     public TargetedInternalRequestSigner(
-            @Value("${gateway.identity-signing-secret}") String identity,
-            @Value("${gateway.configuration-signing-secret}") String configuration,
-            @Value("${gateway.ingestion-signing-secret}") String ingestion,
-            @Value("${gateway.calculation-signing-secret}") String calculation,
-            @Value("${gateway.reconciliation-signing-secret}") String reconciliation,
-            @Value("${gateway.reporting-signing-secret}") String reporting,
-            @Value("${gateway.notification-signing-secret}") String notification) {
-        keys = Map.of(
-                "identity-service", decode(identity),
-                "configuration-service", decode(configuration),
-                "ingestion-service", decode(ingestion),
-                "calculation-service", decode(calculation),
-                "reconciliation-service", decode(reconciliation),
-                "reporting-service", decode(reporting),
-                "notification-service", decode(notification));
+            @Value("${internal-signing.secret}") String secret) {
+        this.key = decode(secret);
     }
 
     public String sign(String target, String... values) {
-        byte[] key = keys.get(target);
-        if (key == null) {
-            throw new IllegalArgumentException("No internal signing credential for target: " + target);
+        if (!ALLOWED_TARGETS.contains(target)) {
+            throw new IllegalArgumentException("No internal signing target is configured: " + target);
         }
         try {
             Mac mac = Mac.getInstance("HmacSHA256");

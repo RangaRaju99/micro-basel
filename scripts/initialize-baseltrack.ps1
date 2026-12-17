@@ -1,9 +1,12 @@
 param(
     [string]$EnvFile = ".env",
     [string]$PsqlPath,
-    [Parameter(Mandatory=$true)]
     [switch]$Approved
 )
+
+if (-not $Approved) {
+    throw "This is a one-time database initializer. Review the target and SQL, then rerun with -Approved."
+}
 
 $root = Resolve-Path (Join-Path $PSScriptRoot "..")
 if (-not [System.IO.Path]::IsPathRooted($EnvFile)) {
@@ -87,12 +90,29 @@ if (-not (Test-Path -LiteralPath $sqlFile -PathType Leaf)) {
 }
 
 Write-Host "Approved initialization target: localhost:5432/baseltrack"
-Write-Host "This applies the reviewed transactional schema, table, index, migration, and reference-data script."
+Write-Host "This one-time operation applies schemas, tables, indexes, migrations, and reference data."
 Write-Host "No database roles or grants are created by this command."
 
 $previousPassword = [Environment]::GetEnvironmentVariable("PGPASSWORD", "Process")
 $env:PGPASSWORD = $values["DB_PASSWORD"]
 try {
+    $existingSchemaCount = & $psqlExecutable -X --no-psqlrc -w `
+        --host $values["DB_HOST"] --port $values["DB_PORT"] `
+        --username $values["DB_USERNAME"] --dbname $values["DB_NAME"] `
+        -v ON_ERROR_STOP=1 -tA `
+        -c "SELECT count(*) FROM pg_namespace WHERE nspname IN ('identity_schema','configuration_schema','ingestion_schema','calculation_schema','reconciliation_schema','reporting_schema','notification_schema');"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not safely check for an existing BaselTrack schema; initialization was not run"
+    }
+    $existingSchemaCountText = ($existingSchemaCount -join "").Trim()
+    $existingSchemaCountValue = 0
+    if (-not [int]::TryParse($existingSchemaCountText, [ref]$existingSchemaCountValue)) {
+        throw "Could not interpret the existing-schema check; initialization was not run"
+    }
+    if ($existingSchemaCountValue -gt 0) {
+        throw "BaselTrack schemas already exist. This initializer is one-time only; use reviewed additive migrations instead."
+    }
+
     & $psqlExecutable -X --no-psqlrc -w `
         --host $values["DB_HOST"] --port $values["DB_PORT"] `
         --username $values["DB_USERNAME"] --dbname $values["DB_NAME"] `

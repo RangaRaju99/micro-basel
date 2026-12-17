@@ -7,7 +7,6 @@ import com.baseltrack.mapper.ReportRecordMapper;
 import com.baseltrack.repository.*;
 import com.baseltrack.client.CalculationSnapshotProvider;
 import com.baseltrack.service.ReportService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,16 +23,12 @@ public class ReportServiceImpl implements ReportService {
  private final ReportWorkflowService workflowService;
  private final ReportRecordMapper reportRecordMapper;
  private final CalculationSnapshotProvider snapshotProvider;
- public ReportServiceImpl(ReportRepository legacy,ReportRequestRepository requests,ReportTemplateRepository templates,ReportTemplateVersionRepository templateVersions,RegulatoryReportRepository reports,SupportingDocumentRepository documents,ReportWorkflowService workflowService,ReportRecordMapper reportRecordMapper){
-  this(legacy,requests,templates,templateVersions,reports,documents,workflowService,reportRecordMapper,null);
- }
- @Autowired
  public ReportServiceImpl(ReportRepository legacy,ReportRequestRepository requests,ReportTemplateRepository templates,ReportTemplateVersionRepository templateVersions,RegulatoryReportRepository reports,SupportingDocumentRepository documents,ReportWorkflowService workflowService,ReportRecordMapper reportRecordMapper,CalculationSnapshotProvider snapshotProvider){
   this.legacy=legacy;this.requests=requests;this.templates=templates;this.templateVersions=templateVersions;this.reports=reports;this.documents=documents;this.workflowService=workflowService;this.reportRecordMapper=reportRecordMapper;this.snapshotProvider=snapshotProvider;
  }
  @Override public ReportResponse create(CreateReportRequest r){return reportRecordMapper.toResponse(legacy.save(reportRecordMapper.toEntity(r)));}
- @Override public ReportResponse get(Long id){return legacy.findById(id).map(reportRecordMapper::toResponse).orElseThrow(()->new ResourceNotFoundException("Report not found"));}
- @Override public List<ReportResponse> list(){return reportRecordMapper.toResponses(legacy.findAll());}
+ @Override @Transactional(readOnly=true) public ReportResponse get(Long id){return legacy.findById(id).map(reportRecordMapper::toResponse).orElseThrow(()->new ResourceNotFoundException("Report not found"));}
+ @Override @Transactional(readOnly=true) public List<ReportResponse> list(){return reportRecordMapper.toResponses(legacy.findAll());}
  @Override @PreAuthorize("@reportAuthorizationGuard.isAllowed(#p0, #p1, authentication)") public Map<String,Object> execute(String method,String path,Map<String,String> variables,Map<String,Object> body,List<Long> bankIds,String actor,String trace){
   Map<String,Object>b=body==null?Map.of():body;Long bank=uniqueBank(bankIds);workflowService.verifyBankAccess(bank);
   if(path.startsWith("/api/report-requests"))return reportRequests(method,path,variables,b,bank,actor);
@@ -81,10 +76,7 @@ public class ReportServiceImpl implements ReportService {
    if(!b.containsKey("calculationSnapshotId")&&!b.containsKey("calculationResultId"))throw new InvalidRequestException("Approved calculation snapshot reference is required");
    Long calculationSnapshotId=longValue(b,b.containsKey("calculationSnapshotId")?"calculationSnapshotId":"calculationResultId");
    CalculationSnapshotProvider.SnapshotEligibility snapshotEligibility =
-           snapshotProvider==null ? new CalculationSnapshotProvider.SnapshotEligibility(
-                   false,"BLOCKED","Reporting snapshot provider is not configured",
-                   calculationSnapshotId,null,null,null)
-                   : snapshotProvider.get(calculationSnapshotId);
+           snapshotProvider.get(calculationSnapshotId);
    Long creatorId=workflowService.verifiedActorId("Regulatory Reporting Analyst","REPORT_GENERATE",bank);
    Long requestId=b.containsKey("reportRequestId")?longValue(b,"reportRequestId"):null;
    if(requestId!=null)request(requestId.toString(),bank);

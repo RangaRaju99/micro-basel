@@ -1,19 +1,21 @@
-# BASELTRACK — SWAGGER API EXECUTION GUIDE & CHEAT SHEET
+# BaselTrack — Detailed Swagger API Execution Guide
 
-**Companion to:** `BASELTRACK_COMMANDS_CHEATSHEET.md`  
-**Scope:** browser testing after the services have started; all seven business-service API definitions, in dependency order.  
+**Setup and startup:** [runbook index](docs/runbooks/README.md)
+**Scope:** browser testing after the services have started; all seven business-service API definitions, in dependency order.
 **Reference state:** repository documentation supplied on 13 December 2026; not a new live API test or remote database certification.
 
 ## Quick start — read this first
 
-The database and the nine Java applications must already be running correctly. Use the commands cheat sheet for startup, remote setup and individual restarts. Run API calls in the **browser**, through Gateway Swagger, not in SQL Scrapbook. Run only the optional verification SELECT statements in Eclipse; PowerShell is for application startup/health, not needed for ordinary Swagger execution.
+The database and Java applications must already be running correctly. Use the [runbook index](docs/runbooks/README.md) for local/remote setup and startup. Run API calls in the **browser**, through Gateway Swagger, not in SQL Scrapbook. Run only the optional verification SELECT statements in Eclipse; PowerShell is for application startup/health, not needed for ordinary Swagger execution.
 
 - Swagger: http://localhost:8080/swagger-ui/index.html
 - Eureka: http://localhost:8761/
 - Swagger config: http://localhost:8080/v3/api-docs/swagger-config
 - Each service's live OpenAPI: `http://localhost:8080/{service-name}/v3/api-docs`
 
-**Remote setup restriction:** the current remote JDBC bootstrap supports the simplified dry-run and apply commands, but remote employee apply is intentionally blocked by the local-only pinned proposal. An approved target-specific proposal and reviewed fingerprint changes are required before remote apply. If the company database has no authorized employee accounts, stop before login; arrange approved provisioning. The eleven EMP100x accounts and demo banks are synthetic development fixtures, not assumed to exist on the remote DB. Never use this guide to create demo accounts in production.
+**Local/remote setup:** follow the matching runbook under `docs/runbooks/`. For a remote development database, the optional development fixture requires an approved target, a successful dry-run, and exact-target confirmation. The EMP100x accounts and demo banks are synthetic development fixtures; they are not assumed to exist in any database and must never be created in production.
+
+For the current password-login, administrator OTP, OTP-login, and password-reset request bodies, see [`docs/api/AUTHENTICATION_AND_OTP.md`](docs/api/AUTHENTICATION_AND_OTP.md). That concise guide reflects the current controllers; live Gateway Swagger remains authoritative.
 
 ### Master sequence — which service first, second and next?
 
@@ -46,7 +48,7 @@ The table is the testing order. A separate business dependency chain must pass a
 
 The supplied local test report documents 250 published operations (245 protected, five public), 245/245 missing-JWT checks passed, 95 read-only smoke passes with 25 blocked, and 79/79 employee/RBAC checks passed. All nine apps were reported healthy and eight Eureka clients registered. Browser authorization itself was not separately observed in the final automated campaign. The remote DB and later application changes have not been independently tested here. Live Swagger takes precedence if contracts changed.
 
-The main walkthrough is adapted from `docs/BASELTRACK_MANUAL_SWAGGER_EXECUTION_GUIDE.md` and the latest database/startup/Swagger guide. Part B reproduces the 250-operation inventory from `docs/swagger-testing/05-COMPLETE-API-TESTING-REFERENCE.md` (earlier same-day OpenAPI snapshot), preserving schema summaries rather than inventing request fields. The reviewed development permission mapping and consolidated SQL were used to correct old walkthrough mismatches (schedule-create permission, Regulatory Admin report-request permission, Auditor bank/ingestion permissions, bank column name). The later typed internal eligibility, snapshot metadata and notification event changes are not a license to call internal routes through Swagger.
+The operation appendix is a historical OpenAPI snapshot, not a live contract. It preserves the schema summaries available at the time rather than inventing request fields; the current Gateway Swagger definition is authoritative. Internal eligibility, snapshot, and notification event contracts are not public Swagger routes.
 
 ### Input and output conventions
 
@@ -170,55 +172,11 @@ Keep access and refresh tokens only in the active test session; do not copy them
 
 ### OTP login and password recovery
 
-The Identity Service also exposes `POST /api/auth/login/otp` and
-`POST /api/auth/forgot-password/verify`. The OTP login request uses an employee ID
-and an unused `LOGIN` OTP issued by an administrator. A password-reset request uses
-an unused `PASSWORD_RESET` OTP; the verification response returns a short-lived,
-one-time authorization token for the existing `POST /api/auth/reset-password`
-operation. The new password is still checked against the stored password policy,
-and active sessions are revoked after a successful reset.
-
-Only an authorized administrator can call the OTP batch management endpoints.
-Plaintext OTPs are returned once in the `POST /api/auth/admin/otp/generate`
-response; deliver them to the employee only through the organization's approved
-internal process. The status endpoint returns batch metadata and counts, never OTP
-values. Do not save or share the generation response outside that approved process.
-
-Example administrator batch request:
-
-```json
-{
-  "employeeId": "EMP1001",
-  "purpose": "LOGIN",
-  "count": 5,
-  "revokePreviousUnused": true
-}
-```
-
-The one-time response contains `data.codes`; these illustrative values are not real:
-
-```json
-{
-  "success": true,
-  "code": "OTP_BATCH_GENERATED",
-  "data": {
-    "batchId": "example-batch-id",
-    "purpose": "LOGIN",
-    "count": 5,
-    "expiresAt": "example-expiration",
-    "codes": ["<one-time-code>"]
-  }
-}
-```
-
-For OTP login, call `POST /api/auth/login/otp` with
-`{"employeeId":"EMP1001","otp":"<unused-login-otp>"}`. For recovery, call
-`POST /api/auth/forgot-password/verify` with an unused `PASSWORD_RESET` code,
-then send its `data.authorizationToken` as the `token` in the existing
-`POST /api/auth/reset-password` request. The reset authorization is single-use
-and short-lived. OTP verification is limited to 10 LOGIN or 5 PASSWORD_RESET
-requests per employee identifier in a 15-minute window; the existing account
-lockout policy also applies to failed OTP checks.
+Use the current, code-verified request sequence in
+[`docs/api/AUTHENTICATION_AND_OTP.md`](docs/api/AUTHENTICATION_AND_OTP.md).
+It covers administrator issuance, single-use OTP login, and the separate
+administrator-issued password-reset flow. Do not rely on old inline payloads
+for these routes.
 
 The login response does not expose a session ID. Obtain one only from
 `GET /api/sessions` after authorization.
@@ -1101,7 +1059,7 @@ Record whether optional test data was created. Keep a cleanup plan approved by t
 | 409 | Duplicate test key or incompatible resource state; inspect before retrying |
 | 500/502/503/504 | Affected service logs, readiness, Eureka, database connectivity, downstream service; use trace ID |
 | 200 with BLOCKED/UNVERIFIED/eligible=false | Expected controlled outcome when prerequisites unavailable; do not report successful processing |
-| New API not shown | Stop/rebuild/restart affected service using commands cheat sheet, verify its proxied OpenAPI, refresh browser |
+| New API not shown | Rebuild/restart the affected service using the environment runbook, verify its proxied OpenAPI, refresh browser |
 
 Readiness checks (PowerShell, project root):
 
@@ -1114,7 +1072,10 @@ Invoke-RestMethod http://localhost:8081/actuator/health/readiness
 
 ---
 
-# PART B — COMPLETE 250-OPERATION OPENAPI CONTRACT REFERENCE
+# PART B — HISTORICAL 250-OPERATION OPENAPI REFERENCE
+
+This contract table is a dated snapshot and predates the current OTP-management
+routes. Use live Swagger for current operation lists and schemas.
 
 Use this appendix for API-by-API exploration after Part A. It is a repository-generated earlier same-day inventory, not a command sequence and not new live verification. It gives method, path, Gateway permission, declared inputs and response type for every published operation in that snapshot. The response envelope is repeated to preserve the original contract. For generic object schemas, consult live Swagger and current source before executing. A path variable can still be required even if a historical OpenAPI export omitted its declaration (notably sourceSystemId, feedId, scheduleId in Ingestion; the manual guide documents later binding fixes). Never submit a guessed ID. Mutation rows require explicit authorization and prerequisites, even if declared HTTP 200. The earlier reference's Notification send matcher was later verified as default-denied; do not execute it. Internal APIs are intentionally outside this public inventory.
 
@@ -1142,7 +1103,12 @@ For workflow approval, Gateway permits the stage-specific `REPORT_*` set while R
 | API ID | Method and path | OpenAPI summary | Gateway permission | Inputs | Declared responses | State / blocker note |
 |---|---|---|---|---|---|---|
 | IDENTITY-07 | `POST /api/auth/change-password` | change | PASSWORD_CHANGE | X-Correlation-Id (header required): string<br>application/json: ChangePasswordRequest {oldPassword: string required, newPassword: string required, confirmPassword: string required} | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data |
-| IDENTITY-04 | `POST /api/auth/forgot-password` | forgot | Public (no bearer token) | X-Correlation-Id (header required): string<br>application/json: ForgotPasswordRequest {email: string/email required, username: string required} | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data |
+| IDENTITY-04 | `POST /api/auth/forgot-password` | forgot | Public (no bearer token) | X-Correlation-Id (header required): string<br>application/json: ForgotPasswordRequest {employeeId: string required} | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | Tells employee to use an administrator-issued PASSWORD_RESET OTP; does not issue or deliver a code |
+| OTP-LOGIN | `POST /api/auth/login/otp` | login with one-time code | Public (no bearer token) | X-Correlation-Id (header required): string<br>application/json: AccessCodeLoginRequest {employeeId: string required, otp: string required} | Current response: LoginResponse inside ApiResponse | Single-use LOGIN code; see current OTP guide |
+| OTP-RESET-VERIFY | `POST /api/auth/forgot-password/verify` | verify reset OTP | Public (no bearer token) | X-Correlation-Id (header required): string<br>application/json: VerifyPasswordResetOtpRequest {employeeId: string required, otp: string required} | Current response: PasswordResetAuthorizationResponse inside ApiResponse | Returns a short-lived, single-use authorization token for reset-password |
+| OTP-ADMIN-GENERATE | `POST /api/auth/admin/otp/generate` | generate OTP batch | USER_ACCESS_CODE_MANAGE | X-Correlation-Id (header required): string<br>application/json: GenerateAccessCodeBatchRequest {employeeId: string, purpose: LOGIN or PASSWORD_RESET, count: 1-100, revokePreviousUnused: boolean} | Current response: GeneratedAccessCodeBatchResponse inside ApiResponse | Plaintext codes returned once; send only through approved private channel |
+| OTP-ADMIN-STATUS | `GET /api/auth/admin/otp/status/{employeeId}` | get OTP status | USER_ACCESS_CODE_MANAGE | employeeId (path required): string<br>purpose (query required): LOGIN or PASSWORD_RESET<br>X-Correlation-Id (header required): string | Current response: AccessCodeStatusResponse inside ApiResponse | Metadata/counts only; does not return code values |
+| OTP-ADMIN-REVOKE | `POST /api/auth/admin/otp/revoke` | revoke unused OTPs | USER_ACCESS_CODE_MANAGE | X-Correlation-Id (header required): string<br>application/json: RevokeAccessCodesRequest {employeeId: string, purpose: LOGIN or PASSWORD_RESET} | Current response: revoked count inside ApiResponse | Revokes unused codes for that employee and purpose |
 | IDENTITY-01 | `POST /api/auth/login` | login | Public (no bearer token) | X-Correlation-Id (header required): string<br>application/json: LoginRequest {username: string required, password: string required} | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data |
 | IDENTITY-02 | `POST /api/auth/logout` | logout | SESSION_TERMINATE | X-Correlation-Id (header required): string<br>application/json: LogoutRequest {sessionId: string/uuid required} | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data |
 | IDENTITY-03 | `POST /api/auth/refresh-token` | refresh | Public (no bearer token) | X-Correlation-Id (header required): string<br>application/json: RefreshTokenRequest {refreshToken: string required} | 200: ApiResponseObject {success: boolean, message: string, code: string, data: object, errors: object, status: integer/int32, path: string, method: string, traceId: string, timestamp: string/date-time} | State-changing/action; require approved test data |
@@ -1442,3 +1408,73 @@ For workflow approval, Gateway permits the stage-specific `REPORT_*` set while R
 
 
 
+--------
+
+SELECT current_database(), current_user,
+       inet_server_addr()::text, inet_server_port();
+
+SELECT r.name AS role_name, p.code, p.status
+FROM identity_schema.role_permissions rp
+JOIN identity_schema.roles r ON r.id = rp.role_id
+JOIN identity_schema.permissions p ON p.id = rp.permission_id
+WHERE r.name IN ('ADMIN', 'Super Admin')
+  AND p.code = 'USER_ACCESS_CODE_MANAGE';
+
+
+
+  ------
+
+  -- Additive OTP storage and authorization migration for an existing Identity schema.
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS identity_schema.user_access_codes (
+    id BIGSERIAL PRIMARY KEY,
+    batch_id UUID NOT NULL,
+    user_id BIGINT NOT NULL REFERENCES identity_schema.users(id) ON DELETE CASCADE,
+    code_hash VARCHAR(60) NOT NULL,
+    purpose VARCHAR(30) NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    revoked BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by BIGINT REFERENCES identity_schema.users(id) ON DELETE SET NULL,
+    CONSTRAINT chk_user_access_code_purpose
+        CHECK (purpose IN ('LOGIN', 'PASSWORD_RESET')),
+    CONSTRAINT chk_user_access_code_failed_attempts
+        CHECK (failed_attempts >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS identity_schema.otp_attempt_rate_limits (
+    subject_hash VARCHAR(64) NOT NULL,
+    purpose VARCHAR(30) NOT NULL,
+    window_started_at TIMESTAMPTZ NOT NULL,
+    request_count INTEGER NOT NULL,
+    PRIMARY KEY (subject_hash, purpose),
+    CONSTRAINT chk_otp_rate_limit_purpose
+        CHECK (purpose IN ('LOGIN', 'PASSWORD_RESET')),
+    CONSTRAINT chk_otp_rate_limit_request_count CHECK (request_count > 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_access_codes_user_purpose_state
+    ON identity_schema.user_access_codes(user_id, purpose, expires_at);
+CREATE INDEX IF NOT EXISTS idx_user_access_codes_batch
+    ON identity_schema.user_access_codes(batch_id);
+
+INSERT INTO identity_schema.permissions(code, name, description)
+VALUES (
+    'USER_ACCESS_CODE_MANAGE',
+    'Manage employee access-code batches',
+    'Generate, inspect, and revoke employee OTP batches'
+)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO identity_schema.role_permissions(role_id, permission_id)
+SELECT role.id, permission.id
+FROM identity_schema.roles AS role
+JOIN identity_schema.permissions AS permission
+  ON permission.code = 'USER_ACCESS_CODE_MANAGE'
+WHERE role.name IN ('ADMIN', 'Super Admin')
+ON CONFLICT DO NOTHING;
+
+COMMIT;

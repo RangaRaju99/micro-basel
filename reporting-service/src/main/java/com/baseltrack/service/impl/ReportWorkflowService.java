@@ -76,6 +76,7 @@ public class ReportWorkflowService {
     }
 
     @PreAuthorize("hasAuthority('AUDIT_READ')")
+    @Transactional(readOnly = true)
     public Map<String, Object> audit(List<Long> bankIds) {
         Long bankId = authorizedBank(bankIds);
         return Map.of(

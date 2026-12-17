@@ -3,8 +3,10 @@
 Local development does not require Eureka credentials:
 
 ```powershell
-..\scripts\start-eureka.ps1
+.\scripts\local\04-start-services.ps1
 ```
+
+Run the command from the repository root. It starts/reuses Eureka and then starts the business services.
 
 Dashboard: `http://localhost:8761/`
 

@@ -7,6 +7,23 @@
 
 BEGIN;
 
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM pg_namespace
+        WHERE nspname IN (
+            'identity_schema', 'configuration_schema', 'ingestion_schema',
+            'calculation_schema', 'reconciliation_schema', 'reporting_schema',
+            'notification_schema'
+        )
+    ) THEN
+        RAISE EXCEPTION
+            'BaselTrack schemas already exist; this baseline initializer is one-time only';
+    END IF;
+END
+$$;
+
 -- Source: 01-create-schemas.sql
 CREATE SCHEMA IF NOT EXISTS identity_schema;
 CREATE SCHEMA IF NOT EXISTS configuration_schema;
@@ -742,7 +759,7 @@ SELECT role.id, permission.id
 FROM identity_schema.roles AS role
 JOIN identity_schema.permissions AS permission
   ON permission.code = 'USER_ACCESS_CODE_MANAGE'
-WHERE role.name = 'ADMIN'
+WHERE role.name IN ('ADMIN', 'Super Admin')
 ON CONFLICT DO NOTHING;
 
 -- Source: configuration/03-initial-data.sql

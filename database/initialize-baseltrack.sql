@@ -5,6 +5,23 @@
 
 BEGIN;
 
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM pg_namespace
+        WHERE nspname IN (
+            'identity_schema', 'configuration_schema', 'ingestion_schema',
+            'calculation_schema', 'reconciliation_schema', 'reporting_schema',
+            'notification_schema'
+        )
+    ) THEN
+        RAISE EXCEPTION
+            'BaselTrack schemas already exist; this baseline initializer is one-time only';
+    END IF;
+END
+$$;
+
 \ir 01-create-schemas.sql
 
 \ir identity/01-create-tables.sql
