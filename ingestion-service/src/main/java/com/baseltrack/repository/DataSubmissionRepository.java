@@ -4,6 +4,16 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.util.List;
+/**
+ * Provides persistence access for data submission records.
+ *
+ * Module: Data Ingestion Service
+ *
+ * Module Owner(s): Bhavya, Yogapriya
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface DataSubmissionRepository extends JpaRepository<DataSubmission,Long>, JpaSpecificationExecutor<DataSubmission>{
  List<DataSubmission> findByBankIdAndReportingPeriod(Long bankId,LocalDate period);
  List<DataSubmission> findBySubmissionStatus(String status);

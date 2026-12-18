@@ -16,6 +16,16 @@ import java.io.IOException;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * Enforces correlation id security or request-boundary behavior.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @Slf4j
@@ -50,7 +60,7 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
         } finally {
             try {
                 if (logRequest) {
-                    log.info("REQUEST_COMPLETED method={} path={} status={} durationMs={}",
+                    log.debug("REQUEST_COMPLETED method={} path={} status={} durationMs={}",
                             request.getMethod(), safePath(request.getRequestURI()), response.getStatus(),
                             TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
                 }

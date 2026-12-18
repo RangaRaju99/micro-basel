@@ -7,7 +7,15 @@ import jakarta.persistence.IdClass;
 import jakarta.persistence.Table;
 import java.time.Instant;
 
-/** Stores a hashed employee identifier and its current OTP request window. */
+/** Stores a hashed employee identifier and its current OTP request window.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity
 @Table(name = "otp_attempt_rate_limits", schema = "identity_schema")
 @IdClass(OtpAttemptRateLimitId.class)

@@ -1,9 +1,17 @@
 package com.baseltrack.client;
 import com.baseltrack.exception.DownstreamServiceException;
-import lombok.extern.slf4j.Slf4j;
 import feign.Response; import feign.codec.ErrorDecoder;
-@Slf4j
+/**
+ * Integrates with feign error decoder service operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Encapsulates the outbound service contract and request behavior.
+ */
 public class FeignErrorDecoder implements ErrorDecoder {
  @Override  public Exception decode(String methodKey,Response response){int status=response.status();
-  log.warn("DOWNSTREAM_FAILURE operation={} status={}", methodKey, status);if(status==404)return new DownstreamServiceException("Required downstream resource was not found",status);if(status==409)return new DownstreamServiceException("Downstream operation conflicts with existing data",status);if(status>=500)return new DownstreamServiceException("Downstream service is unavailable",status);return new DownstreamServiceException("Downstream request failed",status);}
+  if(status==404)return new DownstreamServiceException("Required downstream resource was not found",status);if(status==409)return new DownstreamServiceException("Downstream operation conflicts with existing data",status);if(status>=500)return new DownstreamServiceException("Downstream service is unavailable",status);return new DownstreamServiceException("Downstream request failed",status);}
 }

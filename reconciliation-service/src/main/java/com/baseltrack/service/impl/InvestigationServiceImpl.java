@@ -27,7 +27,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/** Owns bank-scoped investigations and append-only finding submission. */
+/** Owns bank-scoped investigations and append-only finding submission.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 @Transactional
 public class InvestigationServiceImpl implements InvestigationService {
@@ -179,9 +187,29 @@ public class InvestigationServiceImpl implements InvestigationService {
         }
     }
 
+        /**
+     * Defines or coordinates audit payload business operations.
+     *
+     * Module: Data Quality & Reconciliation Service
+     *
+     * Module Owner(s): Yogapriya, Sathish
+     *
+     * Responsibilities:
+     * - Provides the service-level contract or workflow for this module.
+     */
     private record AuditPayload(Long investigationId, Long exceptionId, Long bankId) {
     }
 
+        /**
+     * Defines or coordinates finding audit payload business operations.
+     *
+     * Module: Data Quality & Reconciliation Service
+     *
+     * Module Owner(s): Yogapriya, Sathish
+     *
+     * Responsibilities:
+     * - Provides the service-level contract or workflow for this module.
+     */
     private record FindingAuditPayload(Long investigationId, Long findingId) {
     }
 }

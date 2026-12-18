@@ -9,7 +9,15 @@ import org.mapstruct.ReportingPolicy;
 
 import java.util.List;
 
-/** Maps investigation records and their append-only evidence history. */
+/** Maps investigation records and their append-only evidence history.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Centralizes conversion between domain and transport data.
+ */
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface InvestigationMapper {
     @Mapping(target = "findings", ignore = true)

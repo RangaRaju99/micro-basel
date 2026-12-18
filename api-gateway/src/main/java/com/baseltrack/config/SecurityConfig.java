@@ -18,6 +18,16 @@ import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import org.springframework.security.web.server.authorization.ServerAccessDeniedHandler;
 
+/**
+ * Configures security runtime behavior and integrations.
+ *
+ * Module: API Gateway
+ *
+ * Module Owner(s): Not specified in the provided ownership matrix
+ *
+ * Responsibilities:
+ * - Declares the framework and integration components used by the module.
+ */
 @Configuration
 @EnableWebFluxSecurity
 public class SecurityConfig {

@@ -1,4 +1,14 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
+/**
+ * Maps approval case persistence data to the reconciliation_schema schema. Table: approval_cases. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="approval_cases",schema="reconciliation_schema")
 public class ApprovalCase extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

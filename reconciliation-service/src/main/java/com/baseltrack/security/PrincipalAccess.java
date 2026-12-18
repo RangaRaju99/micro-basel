@@ -4,7 +4,15 @@ import com.baseltrack.exception.BankAccessDeniedException;
 
 import java.util.List;
 
-/** Reads trusted bank and user identifiers from the gateway-authenticated principal. */
+/** Reads trusted bank and user identifiers from the gateway-authenticated principal.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 public final class PrincipalAccess {
     private PrincipalAccess() {
     }

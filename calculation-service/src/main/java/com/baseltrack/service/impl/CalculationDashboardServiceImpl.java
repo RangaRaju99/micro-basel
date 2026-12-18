@@ -11,6 +11,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+/**
+ * Implements calculation dashboard business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class CalculationDashboardServiceImpl implements CalculationDashboardService {
     private final CalculationRunRepository runs;

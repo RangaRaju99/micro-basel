@@ -25,7 +25,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/** Creates and retrieves persisted business exceptions using local master references. */
+/** Creates and retrieves persisted business exceptions using local master references.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 @Transactional
 public class BusinessExceptionServiceImpl implements BusinessExceptionService {
@@ -124,6 +132,16 @@ public class BusinessExceptionServiceImpl implements BusinessExceptionService {
         }
     }
 
+        /**
+     * Defines or coordinates audit payload business operations.
+     *
+     * Module: Data Quality & Reconciliation Service
+     *
+     * Module Owner(s): Yogapriya, Sathish
+     *
+     * Responsibilities:
+     * - Provides the service-level contract or workflow for this module.
+     */
     private record AuditPayload(Long exceptionId, Long bankId, Long categoryId, Long rootCauseId) {
     }
 }

@@ -11,6 +11,7 @@ import com.baseltrack.repository.CalculationBatchModuleRepository;
 import com.baseltrack.repository.CalculationBatchRepository;
 import com.baseltrack.security.CalculationPrincipalAccess;
 import com.baseltrack.service.CalculationExecutionService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.MDC;
@@ -18,7 +19,18 @@ import org.slf4j.MDC;
 import java.util.List;
 import java.util.HashSet;
 
+/**
+ * Implements calculation execution business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
+@Slf4j
 public class CalculationExecutionServiceImpl implements CalculationExecutionService {
     private final CalculationBatchRepository batches;
     private final CalculationBatchModuleRepository batchModules;
@@ -33,6 +45,14 @@ public class CalculationExecutionServiceImpl implements CalculationExecutionServ
         this.mapper = mapper;
     }
 
+    /**
+     * Creates a calculation batch and per-module outcomes for the requested period.
+     * Eligibility is currently blocked until the required dependency is available.
+     *
+     * @param request bank, reporting period, and calculation modules
+     * @return persisted batch and module outcomes
+     * @throws InvalidRequestException when the request contains duplicate modules
+     */
     @Override
     @Transactional
     public CalculationExecutionResponse executeFull(FullCalculationRequest request) {
@@ -63,6 +83,8 @@ public class CalculationExecutionServiceImpl implements CalculationExecutionServ
                 })
                 .toList();
         batchModules.saveAll(outcomes);
+        log.info("CALCULATION_EXECUTION_RECORDED batchId={} bankId={} reportingPeriod={} modules={} outcome=BLOCKED",
+                savedBatch.getId(), bankId, savedBatch.getReportingPeriod(), outcomes.size());
         return mapper.toExecutionResponse(savedBatch, outcomes);
     }
 }

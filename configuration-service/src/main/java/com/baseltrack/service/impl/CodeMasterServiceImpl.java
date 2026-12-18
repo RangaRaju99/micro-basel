@@ -2,6 +2,16 @@ package com.baseltrack.service.impl;
 import com.baseltrack.dto.request.*;import com.baseltrack.dto.response.*;import com.baseltrack.entity.CodeMaster;import com.baseltrack.enums.CodeMasterStatus;import com.baseltrack.exception.*;import com.baseltrack.mapper.CodeMasterMapper;import com.baseltrack.repository.*;import com.baseltrack.service.CodeMasterService;
 import org.springframework.data.domain.*;import org.springframework.security.access.prepost.PreAuthorize;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;import java.util.Set;
+/**
+ * Implements code master business operations.
+ *
+ * Module: Configuration & Audit Service
+ *
+ * Module Owner(s): Lakshmi
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service @Transactional public class CodeMasterServiceImpl implements CodeMasterService{
  private final CodeMasterRepository codes;private final CodeMasterMapper mapper;
  public CodeMasterServiceImpl(CodeMasterRepository codes,CodeMasterMapper mapper){this.codes=codes;this.mapper=mapper;}

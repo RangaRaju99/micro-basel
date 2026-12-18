@@ -11,6 +11,16 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Provides persistence access for regulatory report records.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface RegulatoryReportRepository extends JpaRepository<RegulatoryReport, Long> {
     List<RegulatoryReport> findByBankIdAndReportingPeriod(Long bankId, LocalDate period);
     List<RegulatoryReport> findByBankIdOrderByCreatedAtDesc(Long bankId);

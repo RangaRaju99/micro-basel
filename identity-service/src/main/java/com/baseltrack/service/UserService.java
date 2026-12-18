@@ -1,5 +1,15 @@
 package com.baseltrack.service;
 import com.baseltrack.dto.request.*; import com.baseltrack.dto.response.*;
+/**
+ * Defines or coordinates user business operations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 public interface UserService {
  UserResponse create(CreateUserRequest request,String traceId);
  UserResponse update(Long userId,UpdateUserRequest request,String traceId);

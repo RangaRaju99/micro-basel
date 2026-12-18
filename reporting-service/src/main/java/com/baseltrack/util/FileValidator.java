@@ -1,5 +1,15 @@
 package com.baseltrack.util;
 import com.baseltrack.exception.*; import org.springframework.web.multipart.MultipartFile; import java.util.Set;
+/**
+ * Provides file behavior in the Regulatory Reporting & Workflow Service module.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Keeps file responsibilities within the Regulatory Reporting & Workflow Service boundary.
+ */
 public final class FileValidator {
  private static final long MAX_SIZE=25L*1024*1024; private static final Set<String> ALLOWED=Set.of("csv","xlsx","pdf","txt");
  private FileValidator(){}

@@ -1,0 +1,91 @@
+/* BaselTrack STAGE: nine Java 17 microservices; root-level Maven reactor. */
+pipeline {
+    agent { label 'staging_environment' }
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        skipDefaultCheckout(true)
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+    }
+    parameters {
+        booleanParam(name: 'DEPLOY_CONTAINERS', defaultValue: false, description: 'Enable Podman image build, registry publication and STAGE deployment')
+    }
+    environment {
+        REGISTRY_HOST = 'localhost:5000'
+        REGISTRY_TLS_VERIFY = 'false' // Only for approved HTTP/private test registry
+        IMAGE_NAMESPACE = 'baseltrack'
+        COMPOSE_PROJECT = 'baseltrack-stage'
+        IMAGE_TAG = ''
+    }
+    stages {
+        stage('1 Checkout') {
+            steps {
+                checkout scm
+                bat 'git rev-parse HEAD'
+            }
+        }
+        stage('2 Configuration and preflight') {
+            steps {
+                script { env.IMAGE_TAG = "stage-${env.BUILD_NUMBER}" }
+                bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\preflight.ps1'
+                script {
+                    if (params.DEPLOY_CONTAINERS) {
+                        timeout(time: 45, unit: 'SECONDS') {
+                            bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\container-preflight.ps1'
+                        }
+                    } else {
+                        echo 'CI-only mode: container operations are intentionally skipped.'
+                    }
+                }
+            }
+        }
+        stage('3 Maven validate and package') {
+            steps {
+                bat 'mvn -B -ntp -Dmaven.test.skip=true clean package'
+                bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\verify-jars.ps1'
+            }
+        }
+        stage('4 Unit tests') {
+            steps { bat 'mvn -B -ntp test' }
+        }
+        stage('5 Coverage informational') {
+            steps {
+                script {
+                    int status = bat(returnStatus: true, script: 'mvn -B -ntp jacoco:report')
+                    if (status != 0) { echo "JaCoCo report unavailable (exit ${status}); no coverage gate during initial validation." }
+                }
+            }
+        }
+        stage('6 Build images') {
+            when { expression { return params.DEPLOY_CONTAINERS } }
+            steps { bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\build-images.ps1' }
+        }
+        stage('7 Push and pull-back') {
+            when { expression { return params.DEPLOY_CONTAINERS } }
+            steps { bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\publish-images.ps1' }
+        }
+        stage('8 Deploy and verify') {
+            when { expression { return params.DEPLOY_CONTAINERS } }
+            steps {
+                withCredentials([file(credentialsId: 'baseltrack-stage-env', variable: 'ENV_FILE')]) {
+                    bat 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\deploy-stage.ps1 -EnvFilePath "%ENV_FILE%"'
+                }
+            }
+        }
+        stage('9 Evidence') {
+            when { expression { return params.DEPLOY_CONTAINERS } }
+            steps {
+                bat 'podman ps -a --format "table {{.Names}} {{.Image}} {{.Status}} {{.Ports}}"'
+                bat 'podman images --format "table {{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}"'
+            }
+        }
+    }
+    post {
+        always {
+            junit allowEmptyResults: true, testResults: '**/target/surefire-reports/*.xml'
+            archiveArtifacts allowEmptyArchive: true, artifacts: '**/target/site/jacoco/**,**/target/*.jar'
+        }
+        success { echo 'BASELTRACK PIPELINE SUCCEEDED' }
+        failure { echo 'BASELTRACK PIPELINE FAILED: see first failed stage' }
+    }
+}

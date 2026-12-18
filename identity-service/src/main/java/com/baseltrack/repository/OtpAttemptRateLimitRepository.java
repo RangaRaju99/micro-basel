@@ -7,7 +7,15 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** Atomically updates persistent rate-limit windows across service instances. */
+/** Atomically updates persistent rate-limit windows across service instances.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface OtpAttemptRateLimitRepository
         extends JpaRepository<OtpAttemptRateLimit, OtpAttemptRateLimitId> {
     @Modifying

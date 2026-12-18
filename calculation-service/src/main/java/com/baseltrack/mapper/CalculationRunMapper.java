@@ -9,6 +9,16 @@ import org.springframework.data.domain.Page;
 
 import java.util.List;
 
+/**
+ * Maps calculation run data between application representations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Centralizes conversion between domain and transport data.
+ */
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface CalculationRunMapper {
     CalculationRunResponse toResponse(CalculationRun run);

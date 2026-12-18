@@ -10,6 +10,16 @@ import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
 import java.util.List;
 
+/**
+ * Configures cors runtime behavior and integrations.
+ *
+ * Module: API Gateway
+ *
+ * Module Owner(s): Not specified in the provided ownership matrix
+ *
+ * Responsibilities:
+ * - Declares the framework and integration components used by the module.
+ */
 @Configuration
 public class CorsConfig {
     @Bean

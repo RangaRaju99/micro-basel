@@ -11,6 +11,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+/**
+ * Represents or handles gateway error web exception failures.
+ *
+ * Module: API Gateway
+ *
+ * Module Owner(s): Not specified in the provided ownership matrix
+ *
+ * Responsibilities:
+ * - Provides a consistent error type or response for the owning service.
+ */
 @Component
 @Order(-2)
 public class GatewayErrorWebExceptionHandler implements ErrorWebExceptionHandler {

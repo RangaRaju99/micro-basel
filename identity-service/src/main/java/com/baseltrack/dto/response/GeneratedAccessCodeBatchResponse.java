@@ -5,7 +5,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** One-time administrator response; plaintext codes are never persisted. */
+/** One-time administrator response; plaintext codes are never persisted.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Defines the data shape and validation boundary for this contract.
+ */
 public record GeneratedAccessCodeBatchResponse(
         UUID batchId,
         AccessCodePurpose purpose,

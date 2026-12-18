@@ -1,4 +1,14 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.math.BigDecimal; import java.time.Instant;
+/**
+ * Maps variance analysis persistence data to the reconciliation_schema schema. Table: variance_analysis. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="variance_analysis",schema="reconciliation_schema")
 public class VarianceAnalysis extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

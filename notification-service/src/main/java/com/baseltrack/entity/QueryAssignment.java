@@ -1,4 +1,14 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
+/**
+ * Maps query assignment persistence data to the notification_schema schema. Table: query_assignments. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Query & Notification Service
+ *
+ * Module Owner(s): Gowtham, Sankarrao, Subiksha
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="query_assignments",schema="notification_schema")
 public class QueryAssignment extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

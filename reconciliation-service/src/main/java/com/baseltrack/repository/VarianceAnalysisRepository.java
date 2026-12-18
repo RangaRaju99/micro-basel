@@ -7,7 +7,15 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
-/** Persistence queries for analyses and bank-scoped dashboard totals. */
+/** Persistence queries for analyses and bank-scoped dashboard totals.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface VarianceAnalysisRepository extends JpaRepository<VarianceAnalysis, Long> {
     List<VarianceAnalysis> findByReconciliationRunId(Long id);
 

@@ -8,6 +8,16 @@ import com.baseltrack.service.RwaCalculationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Implements rwa calculation business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class RwaCalculationServiceImpl implements RwaCalculationService {
     private final CalculationExecutionSupport execution;

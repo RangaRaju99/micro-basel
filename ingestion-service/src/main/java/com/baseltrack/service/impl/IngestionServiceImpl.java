@@ -5,6 +5,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import java.io.*;import java.nio.file.*;import java.security.*;import java.time.*;import java.util.*;
 import java.util.concurrent.TimeUnit;
+/**
+ * Implements ingestion business operations.
+ *
+ * Module: Data Ingestion Service
+ *
+ * Module Owner(s): Bhavya, Yogapriya
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service @Transactional @Slf4j
 public class IngestionServiceImpl implements IngestionService {
  private final SourceSystemRepository sources;private final DataFeedRepository feeds;private final IngestionScheduleRepository schedules;
@@ -29,6 +39,11 @@ public class IngestionServiceImpl implements IngestionService {
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('INGESTION_SCHEDULE_READ')") public IngestionScheduleResponse getSchedule(Long id,List<Long>b){return mapSchedule(schedule(id));}
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('INGESTION_SCHEDULE_READ')") public PageResponse<IngestionScheduleResponse> listSchedules(Long feedId,String status,int page,int size,String sortBy,String sortDirection,List<Long>b){Specification<IngestionSchedule> spec=(r,q,cb)->cb.conjunction();if(feedId!=null)spec=spec.and((r,q,cb)->cb.equal(r.get("dataFeedId"),feedId));if(status!=null)spec=spec.and((r,q,cb)->cb.equal(r.get("status"),status));Page<IngestionSchedule> p=schedules.findAll(spec,PageRequest.of(page,size,sort(sortBy,sortDirection,"id")));return page(p,p.getContent().stream().map(this::mapSchedule).toList(),page,size);}
  @Override @PreAuthorize("hasAuthority('SCHEDULE_EXECUTE')") public ScheduleRunResponse executeSchedule(Long id,String remarks,List<Long>b,String t){IngestionSchedule s=schedule(id);if(!"ACTIVE".equals(s.getStatus()))throw new InvalidStateException("Schedule is not active");DataFeed f=feed(s.getDataFeedId());SourceSystem ss=source(f.getSourceSystemId());if(!"ACTIVE".equals(ss.getStatus()))throw new InvalidStateException("Source system is inactive");IngestionScheduleRun run=new IngestionScheduleRun();run.setScheduleId(s.getId());run.setStatus("BLOCKED");run.setSummary(remarks);run.setFailureDetails("EXTERNAL_SOURCE_CONNECTOR_UNAVAILABLE");run.setEndedAt(Instant.now());run=runs.save(run);s.setLastRunAt(Instant.now());schedules.save(s);return mapRun(run);}
+ /**
+  * Runs due active schedules, records each outcome, and advances the next-run time.
+  * A failed individual schedule is recorded without preventing other due schedules
+  * from being processed.
+  */
  @Scheduled(fixedDelayString="${app.ingestion.schedule-delay-ms:60000}")
  public void executeDueSchedules() {
   Map<String, String> previousMdc = MDC.getCopyOfContextMap();
@@ -40,7 +55,7 @@ public class IngestionServiceImpl implements IngestionService {
   int processed = 0;
   int succeeded = 0;
   int failed = 0;
-  log.info("SCHEDULED_JOB_STARTED job=ingestion-schedules");
+  log.debug("SCHEDULED_JOB_STARTED job=ingestion-schedules");
   try {
    Instant now = Instant.now();
    for (IngestionSchedule schedule : schedules.findByStatus("ACTIVE")) {
@@ -65,8 +80,13 @@ public class IngestionServiceImpl implements IngestionService {
      schedules.save(schedule);
     }
    }
-   log.info("SCHEDULED_JOB_COMPLETED job=ingestion-schedules processed={} succeeded={} failed={} durationMs={}",
-           processed, succeeded, failed, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+   if (processed > 0) {
+    log.info("SCHEDULED_JOB_COMPLETED job=ingestion-schedules processed={} succeeded={} failed={} durationMs={}",
+            processed, succeeded, failed, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+   } else {
+    log.debug("SCHEDULED_JOB_COMPLETED job=ingestion-schedules processed=0 durationMs={}",
+            TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+   }
   } catch (RuntimeException exception) {
    log.error("SCHEDULED_JOB_FAILED job=ingestion-schedules processed={} succeeded={} failed={}",
            processed, succeeded, failed, exception);
@@ -85,13 +105,84 @@ public class IngestionServiceImpl implements IngestionService {
  }
  @Override @PreAuthorize("hasAuthority('SCHEDULE_PAUSE')") public IngestionScheduleResponse pauseSchedule(Long id,List<Long>b,String t){IngestionSchedule s=schedule(id);if("PAUSED".equals(s.getStatus()))throw new InvalidStateException("Schedule is already paused");s.setStatus("PAUSED");return mapSchedule(schedules.save(s));}
  @Override @PreAuthorize("hasAuthority('SCHEDULE_RESUME')") public IngestionScheduleResponse resumeSchedule(Long id,List<Long>b,String t){IngestionSchedule s=schedule(id);if("ACTIVE".equals(s.getStatus()))throw new InvalidStateException("Schedule is already active");s.setStatus("ACTIVE");s.setNextRunAt(Instant.now().plus(Duration.ofHours(1)));return mapSchedule(schedules.save(s));}
- @Override @PreAuthorize("hasAuthority('DATA_SUBMISSION_CREATE')") public SubmissionResponse upload(SubmissionUploadRequest q,MultipartFile file,List<Long>b,String t){Long bank=bank(b);if(q.sourceSystemId()==null||q.feedId()==null||q.reportingPeriod()==null)throw new InvalidRequestException("Source, feed and reporting period are required");SourceSystem s=source(q.sourceSystemId());if(!"ACTIVE".equals(s.getStatus()))throw new InvalidStateException("Source system is inactive");DataFeed f=feed(q.feedId());if(!f.getSourceSystemId().equals(q.sourceSystemId())||!"ACTIVE".equals(f.getStatus()))throw new InvalidStateException("Feed is not available for source");validateFile(file,f.getFormat());try{String checksum=sha256(file.getBytes());String safeName=UUID.randomUUID()+extension(file.getOriginalFilename());Path target=storageRoot.resolve(safeName);Files.write(target,file.getBytes(),StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE);DataSubmission d=new DataSubmission();d.setBankId(bank);d.setDataFeedId(f.getId());d.setReportingPeriod(q.reportingPeriod());d.setOriginalFileName(safeOriginalName(file.getOriginalFilename()));d.setStorageReference(safeName);d.setFileSize(file.getSize());d.setContentType(file.getContentType());d.setChecksum(checksum);d.setMalwareScanStatus("UNVERIFIED");d.setSubmissionStatus("RECEIVED");d.setProcessingStatus("PENDING");d.setValidationStatus("PENDING");d=submissions.save(d);return mapSubmission(d);}catch(IOException e){throw new FileValidationException("Unable to store uploaded file");}}
- @Override @PreAuthorize("hasAuthority('SUBMISSION_VALIDATE')") public SubmissionResponse validateSubmission(Long id,ValidateSubmissionRequest q,List<Long>b,String t){DataSubmission d=submission(id,b);if(!"CLEAN".equals(d.getMalwareScanStatus()))throw new InvalidStateException("Malware scan must be CLEAN before validation");DataFeed f=feed(d.getDataFeedId());Path file=resolveStored(d);if(!Files.isRegularFile(file))throw new InvalidStateException("Original file is unavailable");int count=0;try{if("CSV".equalsIgnoreCase(f.getFormat()))count=validateCsv(file,d);else throw new InvalidRequestException("Approved structural parser is unavailable for "+f.getFormat());}catch(IOException e){throw new FileValidationException("Unable to read uploaded file");}d.setRecordCount(count);d.setValidationStatus(count>=0?"VALID":"INVALID");d.setProcessingStatus(count>=0?"STRUCTURALLY_VALID":"VALIDATION_FAILED");d.setSubmissionStatus(count>=0?"STRUCTURALLY_VALID":"VALIDATION_FAILED");return mapSubmission(submissions.save(d));}
+ @Override
+ @PreAuthorize("hasAuthority('DATA_SUBMISSION_CREATE')")
+ public SubmissionResponse upload(SubmissionUploadRequest q, MultipartFile file, List<Long> b, String t) {
+  Long bank = bank(b);
+  if (q.sourceSystemId() == null || q.feedId() == null || q.reportingPeriod() == null) {
+   throw new InvalidRequestException("Source, feed and reporting period are required");
+  }
+  SourceSystem sourceSystem = source(q.sourceSystemId());
+  if (!"ACTIVE".equals(sourceSystem.getStatus())) {
+   throw new InvalidStateException("Source system is inactive");
+  }
+  DataFeed feed = feed(q.feedId());
+  if (!feed.getSourceSystemId().equals(q.sourceSystemId()) || !"ACTIVE".equals(feed.getStatus())) {
+   throw new InvalidStateException("Feed is not available for source");
+  }
+  validateFile(file, feed.getFormat());
+  try {
+   String checksum = sha256(file.getBytes());
+   String safeName = UUID.randomUUID() + extension(file.getOriginalFilename());
+   Path target = storageRoot.resolve(safeName);
+   Files.write(target, file.getBytes(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+   DataSubmission submission = new DataSubmission();
+   submission.setBankId(bank);
+   submission.setDataFeedId(feed.getId());
+   submission.setReportingPeriod(q.reportingPeriod());
+   submission.setOriginalFileName(safeOriginalName(file.getOriginalFilename()));
+   submission.setStorageReference(safeName);
+   submission.setFileSize(file.getSize());
+   submission.setContentType(file.getContentType());
+   submission.setChecksum(checksum);
+   submission.setMalwareScanStatus("UNVERIFIED");
+   submission.setSubmissionStatus("RECEIVED");
+   submission.setProcessingStatus("PENDING");
+   submission.setValidationStatus("PENDING");
+   submission = submissions.save(submission);
+   log.info("INGESTION_SUBMISSION_RECEIVED submissionId={} bankId={} feedId={} sizeBytes={}",
+           submission.getId(), bank, feed.getId(), submission.getFileSize());
+   return mapSubmission(submission);
+  } catch (IOException e) {
+   throw new FileValidationException("Unable to store uploaded file");
+  }
+ }
+ @Override
+ @PreAuthorize("hasAuthority('SUBMISSION_VALIDATE')")
+ public SubmissionResponse validateSubmission(Long id, ValidateSubmissionRequest q, List<Long> b, String t) {
+  DataSubmission submission = submission(id, b);
+  if (!"CLEAN".equals(submission.getMalwareScanStatus())) {
+   throw new InvalidStateException("Malware scan must be CLEAN before validation");
+  }
+  DataFeed feed = feed(submission.getDataFeedId());
+  Path file = resolveStored(submission);
+  if (!Files.isRegularFile(file)) {
+   throw new InvalidStateException("Original file is unavailable");
+  }
+  int count;
+  try {
+   if ("CSV".equalsIgnoreCase(feed.getFormat())) {
+    count = validateCsv(file, submission);
+   } else {
+    throw new InvalidRequestException("Approved structural parser is unavailable for " + feed.getFormat());
+   }
+  } catch (IOException e) {
+   throw new FileValidationException("Unable to read uploaded file");
+  }
+  submission.setRecordCount(count);
+  submission.setValidationStatus(count >= 0 ? "VALID" : "INVALID");
+  submission.setProcessingStatus(count >= 0 ? "STRUCTURALLY_VALID" : "VALIDATION_FAILED");
+  submission.setSubmissionStatus(count >= 0 ? "STRUCTURALLY_VALID" : "VALIDATION_FAILED");
+  submission = submissions.save(submission);
+  log.info("INGESTION_VALIDATION_COMPLETED submissionId={} status={} records={}",
+          submission.getId(), submission.getValidationStatus(), count);
+  return mapSubmission(submission);
+ }
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('DATA_SUBMISSION_READ')") public SubmissionResponse getSubmission(Long id,List<Long>b){return mapSubmission(submission(id,b));}
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('DATA_SUBMISSION_READ')") public PageResponse<SubmissionResponse> listSubmissions(Long sourceId,Long feedId,String status,LocalDate period,int page,int size,String sortBy,String sortDirection,List<Long>b){Set<Long> banks=bankSet(b);Specification<DataSubmission> spec=(r,q,cb)->r.get("bankId").in(banks);if(feedId!=null)spec=spec.and((r,q,cb)->cb.equal(r.get("dataFeedId"),feedId));if(status!=null)spec=spec.and((r,q,cb)->cb.equal(r.get("submissionStatus"),status));if(period!=null)spec=spec.and((r,q,cb)->cb.equal(r.get("reportingPeriod"),period));if(sourceId!=null){List<Long> feedIds=feeds.findBySourceSystemId(sourceId).stream().map(DataFeed::getId).toList();spec=spec.and((r,q,cb)->r.get("dataFeedId").in(feedIds));}Page<DataSubmission> p=submissions.findAll(spec,PageRequest.of(page,size,sort(sortBy,sortDirection,"id")));return page(p,p.getContent().stream().map(this::mapSubmission).toList(),page,size);}
  @Override @PreAuthorize("hasAuthority('DATA_SUBMISSION_DELETE')") public void deleteSubmission(Long id,List<Long>b,String t){DataSubmission d=submission(id,b);if("PROCESSING".equals(d.getProcessingStatus())||"DQ_PENDING".equals(d.getSubmissionStatus()))throw new InvalidStateException("Submission cannot be deleted in its current state");submissions.delete(d);}
  @Override @PreAuthorize("hasAuthority('SUBMISSION_REPROCESS')") public SubmissionResponse reprocess(Long id,String reason,List<Long>b,String t){if(reason==null||reason.isBlank())throw new InvalidRequestException("Reprocess reason is required");DataSubmission d=submission(id,b);if("ARCHIVED".equals(d.getSubmissionStatus())||"PROCESSING".equals(d.getProcessingStatus()))throw new InvalidStateException("Submission is not eligible for reprocessing");if(!Files.isRegularFile(resolveStored(d)))throw new InvalidStateException("Original file is unavailable");d.setRetryCount(d.getRetryCount()+1);d.setProcessingStatus("REPROCESSING");d=submissions.save(d);SubmissionError e=new SubmissionError();e.setSubmissionId(id);e.setErrorCode("REPROCESS_ATTEMPT");e.setMessage(reason);errors.save(e);d.setProcessingStatus("PENDING");return mapSubmission(submissions.save(d));}
- @Override @PreAuthorize("hasAuthority('SUBMISSION_SUBMIT')") public SubmissionResponse submitDq(Long id,String remarks,List<Long>b,String t){DataSubmission d=submission(id,b);if(!"VALID".equals(d.getValidationStatus())||!"UNVERIFIED".equals(d.getMalwareScanStatus())&&!"CLEAN".equals(d.getMalwareScanStatus()))throw new InvalidStateException("Submission is not eligible for DQ handoff");d.setSubmissionStatus("DQ_PENDING");d.setProcessingStatus("AWAITING_DQ");return mapSubmission(submissions.save(d));}
+ @Override @PreAuthorize("hasAuthority('SUBMISSION_SUBMIT')") public SubmissionResponse submitDq(Long id,String remarks,List<Long>b,String t){DataSubmission d=submission(id,b);if(!"VALID".equals(d.getValidationStatus())||!"UNVERIFIED".equals(d.getMalwareScanStatus())&&!"CLEAN".equals(d.getMalwareScanStatus()))throw new InvalidStateException("Submission is not eligible for DQ handoff");d.setSubmissionStatus("DQ_PENDING");d.setProcessingStatus("AWAITING_DQ");d=submissions.save(d);log.info("INGESTION_DQ_HANDOFF_QUEUED submissionId={} status={}",d.getId(),d.getSubmissionStatus());return mapSubmission(d);}
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('INGESTION_SCHEDULE_READ')") public ScheduleRunResponse getRun(Long id,List<Long>b){IngestionScheduleRun r=runs.findById(id).orElseThrow(()->new ResourceNotFoundException("Schedule run not found"));IngestionSchedule s=schedule(r.getScheduleId());DataFeed f=feed(s.getDataFeedId());if(!sourceInBanks(f,b))throw new BankAccessDeniedException("Schedule run is outside authorized bank scope");return mapRun(r);}
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('INGESTION_SCHEDULE_READ')") public PageResponse<ScheduleRunResponse> listRuns(Long scheduleId,String status,Instant from,Instant to,int page,int size,String sortBy,String sortDirection,List<Long>b){List<IngestionScheduleRun> all=runs.findAll(sort(sortBy,sortDirection,"id")).stream().filter(r->scheduleId==null||scheduleId.equals(r.getScheduleId())).filter(r->status==null||status.equals(r.getStatus())).filter(r->from==null||!r.getStartedAt().isBefore(from)).filter(r->to==null||!r.getStartedAt().isAfter(to)).filter(r->{IngestionSchedule s=schedule(r.getScheduleId());DataFeed f=feed(s.getDataFeedId());return sourceInBanks(f,b);}).toList();return manualPage(all.stream().map(this::mapRun).toList(),page,size);}
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('DATA_FEED_READ')") public FeedDashboardResponse feedDashboard(LocalDate period,List<Long>b){Set<Long> banks=bankSet(b);List<DataSubmission> ds=submissions.findAll().stream().filter(s->banks.contains(s.getBankId())).filter(s->period==null||period.equals(s.getReportingPeriod())).toList();return new FeedDashboardResponse(new FeedDashboardResponse.Values(feeds.count(),feeds.countByStatus("ACTIVE"),runs.countByStatus("COMPLETED"),runs.countByStatus("FAILED"),ds.stream().filter(s->"PENDING".equals(s.getProcessingStatus())).count()));}

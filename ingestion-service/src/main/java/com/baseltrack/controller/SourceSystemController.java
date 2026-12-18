@@ -9,6 +9,16 @@ import jakarta.validation.constraints.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+/**
+ * Exposes HTTP endpoints for source system operations.
+ *
+ * Module: Data Ingestion Service
+ *
+ * Module Owner(s): Bhavya, Yogapriya
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController
 @RequestMapping("/api/source-systems")
 public class SourceSystemController {

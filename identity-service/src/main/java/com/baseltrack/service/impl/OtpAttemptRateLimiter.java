@@ -14,7 +14,15 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Enforces database-backed per-identifier OTP request limits without revealing account existence. */
+/** Enforces database-backed per-identifier OTP request limits without revealing account existence.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 @Service
 @Slf4j
 public class OtpAttemptRateLimiter {
@@ -49,11 +57,16 @@ public class OtpAttemptRateLimiter {
         MDC.put("jobId", jobId);
         MDC.put("employeeId", "SYSTEM");
         long startedAt = System.nanoTime();
-        log.info("SCHEDULED_JOB_STARTED job=otp-rate-limit-cleanup");
+        log.debug("SCHEDULED_JOB_STARTED job=otp-rate-limit-cleanup");
         try {
             int deleted = repository.deleteExpiredWindows();
-            log.info("SCHEDULED_JOB_COMPLETED job=otp-rate-limit-cleanup deleted={} durationMs={}",
-                    deleted, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+            if (deleted > 0) {
+                log.info("SCHEDULED_JOB_COMPLETED job=otp-rate-limit-cleanup deleted={} durationMs={}",
+                        deleted, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+            } else {
+                log.debug("SCHEDULED_JOB_COMPLETED job=otp-rate-limit-cleanup deleted=0 durationMs={}",
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+            }
         } catch (RuntimeException exception) {
             log.error("SCHEDULED_JOB_FAILED job=otp-rate-limit-cleanup", exception);
             throw exception;

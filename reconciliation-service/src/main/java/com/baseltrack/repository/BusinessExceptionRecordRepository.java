@@ -9,7 +9,15 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
-/** Bank-scoped business exception persistence queries. */
+/** Bank-scoped business exception persistence queries.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface BusinessExceptionRecordRepository extends JpaRepository<BusinessExceptionRecord, Long> {
     Page<BusinessExceptionRecord> findByBankIdIn(List<Long> bankIds, Pageable pageable);
 

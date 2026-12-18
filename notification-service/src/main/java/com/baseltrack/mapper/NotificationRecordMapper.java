@@ -11,6 +11,16 @@ import org.mapstruct.ReportingPolicy;
 
 import java.util.List;
 
+/**
+ * Maps notification record data between application representations.
+ *
+ * Module: Query & Notification Service
+ *
+ * Module Owner(s): Gowtham, Sankarrao, Subiksha
+ *
+ * Responsibilities:
+ * - Centralizes conversion between domain and transport data.
+ */
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface NotificationRecordMapper {
     @BeanMapping(ignoreByDefault = true)

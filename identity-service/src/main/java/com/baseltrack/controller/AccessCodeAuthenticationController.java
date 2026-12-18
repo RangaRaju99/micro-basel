@@ -14,7 +14,15 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Publishes public OTP login and reset-verification endpoints. */
+/** Publishes public OTP login and reset-verification endpoints.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController
 @RequestMapping("/api/auth")
 public class AccessCodeAuthenticationController {

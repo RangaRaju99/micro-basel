@@ -1,5 +1,15 @@
 package com.baseltrack.util;
 
+/**
+ * Provides header behavior in the Data Ingestion Service module.
+ *
+ * Module: Data Ingestion Service
+ *
+ * Module Owner(s): Bhavya, Yogapriya
+ *
+ * Responsibilities:
+ * - Keeps header responsibilities within the Data Ingestion Service boundary.
+ */
 public final class HeaderConstants {
     private HeaderConstants() {
     }

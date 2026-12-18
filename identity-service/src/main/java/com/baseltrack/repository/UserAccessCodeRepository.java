@@ -12,7 +12,15 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** Queries OTP rows with database locks before validation or revocation. */
+/** Queries OTP rows with database locks before validation or revocation.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface UserAccessCodeRepository extends JpaRepository<UserAccessCode, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""

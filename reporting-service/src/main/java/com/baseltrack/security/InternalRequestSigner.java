@@ -17,7 +17,15 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Verifies and signs trusted internal requests with a secret separate from JWT_SECRET. */
+/** Verifies and signs trusted internal requests with a secret separate from JWT_SECRET.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 @Component
 public class InternalRequestSigner {
     private static final long MAX_AGE_MS = 300_000L;

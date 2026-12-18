@@ -7,7 +7,15 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
-/** Bank-scoped validation result queries through the source file. */
+/** Bank-scoped validation result queries through the source file.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface ValidationResultRepository extends JpaRepository<ValidationResult, Long> {
     List<ValidationResult> findByValidationRunId(Long id);
 

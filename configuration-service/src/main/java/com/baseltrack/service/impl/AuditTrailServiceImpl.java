@@ -2,9 +2,27 @@ package com.baseltrack.service.impl;
 import com.baseltrack.dto.request.*;import com.baseltrack.dto.response.*;import com.baseltrack.entity.AuditTrail;import com.baseltrack.exception.ResourceNotFoundException;import com.baseltrack.mapper.AuditTrailMapper;import com.baseltrack.repository.AuditTrailRepository;import com.baseltrack.service.AuditTrailService;
 import org.springframework.data.domain.*;import org.springframework.security.access.prepost.PreAuthorize;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;import java.util.*;
+/**
+ * Implements audit trail business operations.
+ *
+ * Module: Configuration & Audit Service
+ *
+ * Module Owner(s): Lakshmi
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service @Transactional public class AuditTrailServiceImpl implements AuditTrailService {
  private final AuditTrailRepository repo;private final AuditTrailMapper auditMapper;
  public AuditTrailServiceImpl(AuditTrailRepository repo,AuditTrailMapper auditMapper){this.repo=repo;this.auditMapper=auditMapper;}
+ /**
+  * Records an audit event and returns its persisted representation.
+  *
+  * @param r event module, action, entity, and before/after values
+  * @param actor authenticated actor identifier
+  * @param trace correlation identifier linking the event to its request
+  * @return persisted audit event
+  */
  @Override @PreAuthorize("hasAuthority('AUDIT_CREATE')") public AuditTrailResponse create(AuditTrailRequest r,Long actor,String trace){AuditTrail a=new AuditTrail();a.setEventId(UUID.randomUUID());a.setActorUserId(actor);a.setModule(r.moduleName());a.setAction(r.action());a.setEntityName(r.entityName());a.setEntityId(r.entityId());a.setOldValue(toJson(r.oldValue()));a.setNewValue(toJson(r.newValue()));a.setTraceId(trace);return auditMapper.toResponse(repo.save(a));}
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('AUDIT_READ')") public AuditTrailResponse get(Long id){return auditMapper.toResponse(repo.findById(id).orElseThrow(()->new ResourceNotFoundException("Audit trail not found"))); }
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('AUDIT_READ')") public PageResponse<AuditTrailResponse> list(Long userId,String module,String action,Instant from,Instant to,int page,int size,String sortBy,String sortDirection){List<AuditTrail> all=repo.findAll(Sort.by("DESC".equalsIgnoreCase(sortDirection)?Sort.Order.desc("createdAt"):Sort.Order.asc("createdAt"))).stream().filter(a->userId==null||userId.equals(a.getActorUserId())).filter(a->module==null||module.equals(a.getModule())).filter(a->action==null||action.equals(a.getAction())).filter(a->from==null||!a.getCreatedAt().isBefore(from)).filter(a->to==null||!a.getCreatedAt().isAfter(to)).toList();return paginate(all,page,size);}

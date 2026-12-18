@@ -1,4 +1,14 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.*;
+/**
+ * Maps regulatory query persistence data to the notification_schema schema. Table: regulatory_queries. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Query & Notification Service
+ *
+ * Module Owner(s): Gowtham, Sankarrao, Subiksha
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="regulatory_queries",schema="notification_schema")
 public class RegulatoryQuery extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

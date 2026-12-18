@@ -8,6 +8,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.time.Instant;
+/**
+ * Exposes HTTP endpoints for ingestion run operations.
+ *
+ * Module: Data Ingestion Service
+ *
+ * Module Owner(s): Bhavya, Yogapriya
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController
 public class IngestionRunController {
  private final IngestionService service;

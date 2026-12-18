@@ -10,7 +10,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 
-/** Writes workflow audit events durably without exposing credentials or tokens. */
+/** Writes workflow audit events durably without exposing credentials or tokens.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class WorkflowAuditServiceImpl implements WorkflowAuditService {
     private final RegulatoryRecordRepository repository;

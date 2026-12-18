@@ -22,7 +22,15 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 
-/** Persists exact, caller-supplied variance values only for completed in-scope runs. */
+/** Persists exact, caller-supplied variance values only for completed in-scope runs.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 @Transactional
 public class VarianceAnalysisServiceImpl implements VarianceAnalysisService {
@@ -96,6 +104,16 @@ public class VarianceAnalysisServiceImpl implements VarianceAnalysisService {
         }
     }
 
+        /**
+     * Defines or coordinates audit payload business operations.
+     *
+     * Module: Data Quality & Reconciliation Service
+     *
+     * Module Owner(s): Yogapriya, Sathish
+     *
+     * Responsibilities:
+     * - Provides the service-level contract or workflow for this module.
+     */
     private record AuditPayload(
             Long analysisId, Long reconciliationRunId, Long bankId, BigDecimal varianceAmount, String status) {
     }

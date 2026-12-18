@@ -1,6 +1,16 @@
 package com.baseltrack.service.impl;
 import com.baseltrack.dto.request.*;import com.baseltrack.dto.response.*;import com.baseltrack.entity.*;import com.baseltrack.exception.*;import com.baseltrack.mapper.IdentityMapper;import com.baseltrack.repository.*;import com.baseltrack.security.GatewayPrincipal;import com.baseltrack.service.*;import org.springframework.data.domain.*;import org.springframework.security.access.prepost.PreAuthorize;import org.springframework.security.core.context.SecurityContextHolder;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;import java.util.*;
+/**
+ * Implements session business operations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service @Transactional public class SessionServiceImpl implements SessionService,InternalIdentityService{private final UserSessionRepository sessions;private final RefreshTokenRepository refresh;private final UserRepository users;private final AuditService audit;private final com.baseltrack.service.AuthorizationContextService authorization;private final IdentityMapper identityMapper;public SessionServiceImpl(UserSessionRepository s,RefreshTokenRepository r,UserRepository u,AuditService a,com.baseltrack.service.AuthorizationContextService authorization,IdentityMapper identityMapper){sessions=s;refresh=r;users=u;audit=a;this.authorization=authorization;this.identityMapper=identityMapper;}
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('SESSION_READ')")public PageResponse<SessionResponse> list(Long uid,String status,int page,int size){GatewayPrincipal p=principal();if(!p.roles().contains("ADMIN")&&(uid==null||!p.userId().equals(uid.toString())))throw new BankAccessDeniedException("Session access is not authorized");List<UserSession> all=uid==null?sessions.findAll():sessions.findByUserId(uid);if(status!=null)all=all.stream().filter(s->status.equals(s.getStatus())).toList();int from=Math.min(page*size,all.size());int to=Math.min(from+size,all.size());List<UserSession> content=all.subList(from,to);int pages=(int)Math.ceil((double)all.size()/size);return new PageResponse<>(content.stream().map(identityMapper::session).toList(),page,size,all.size(),pages,page==0,page>=pages-1);}
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('SESSION_READ')")public SessionResponse get(UUID id){UserSession s=sessions.findBySessionId(id).orElseThrow();GatewayPrincipal p=principal();if(!p.roles().contains("ADMIN")&&!p.userId().equals(s.getUserId().toString()))throw new BankAccessDeniedException("Session access is not authorized");return identityMapper.session(s);}

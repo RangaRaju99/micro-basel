@@ -18,7 +18,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Publishes the RBAC-protected OTP batch administration endpoints. */
+/** Publishes the RBAC-protected OTP batch administration endpoints.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController
 @RequestMapping("/api/auth/admin/otp")
 public class AccessCodeAdminController {

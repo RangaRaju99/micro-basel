@@ -12,6 +12,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Exposes HTTP endpoints for calculation export operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController
 public class CalculationExportController {
     private final CalculationExportService exports;

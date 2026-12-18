@@ -1,6 +1,16 @@
 package com.baseltrack.util;
 import com.baseltrack.exception.InvalidRequestException;
 import java.util.Map;
+/**
+ * Provides query parameter behavior in the Identity & Access Service module.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Keeps query parameter responsibilities within the Identity & Access Service boundary.
+ */
 public final class QueryParameterValidator {
  private QueryParameterValidator(){}
  public static void validate(Map<String,String> query){

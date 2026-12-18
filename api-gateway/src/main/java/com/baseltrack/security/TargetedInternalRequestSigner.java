@@ -11,6 +11,16 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.Set;
 
+/**
+ * Enforces targeted internal request signer security or request-boundary behavior.
+ *
+ * Module: API Gateway
+ *
+ * Module Owner(s): Not specified in the provided ownership matrix
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 @Component
 public class TargetedInternalRequestSigner {
     private static final Set<String> ALLOWED_TARGETS = Set.of(

@@ -44,7 +44,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Implements hashed OTP lifecycle operations and delegates JWT/session issuance. */
+/** Implements hashed OTP lifecycle operations and delegates JWT/session issuance.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class AccessCodeServiceImpl implements AccessCodeService {
     private static final SecureRandom RANDOM = new SecureRandom();

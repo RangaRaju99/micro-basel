@@ -1,5 +1,15 @@
 package com.baseltrack.util;
 import java.math.*;
+/**
+ * Provides financial math behavior in the Basel IV Calculation Service module.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Keeps financial math responsibilities within the Basel IV Calculation Service boundary.
+ */
 public final class FinancialMath {
  private static final MathContext MC=new MathContext(28,RoundingMode.HALF_UP);
  private FinancialMath(){}

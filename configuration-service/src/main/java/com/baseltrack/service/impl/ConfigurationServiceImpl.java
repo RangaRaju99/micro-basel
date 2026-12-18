@@ -2,7 +2,17 @@ package com.baseltrack.service.impl;
 import com.baseltrack.dto.request.*;import com.baseltrack.dto.response.*;import com.baseltrack.entity.*;import com.baseltrack.enums.ConfigurationStatus;import com.baseltrack.enums.ModuleStatus;import com.baseltrack.exception.*;import com.baseltrack.mapper.ConfigurationHistoryMapper;import com.baseltrack.mapper.ConfigurationMapper;import com.baseltrack.repository.*;import com.baseltrack.service.ConfigurationService;
 import org.springframework.data.domain.*;import org.springframework.security.access.prepost.PreAuthorize;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;import java.util.*;
-@Service @Transactional public class ConfigurationServiceImpl implements ConfigurationService{
+/**
+ * Implements configuration business operations.
+ *
+ * Module: Configuration & Audit Service
+ *
+ * Module Owner(s): Lakshmi
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
+@Service @Transactional @lombok.extern.slf4j.Slf4j public class ConfigurationServiceImpl implements ConfigurationService{
  private final SystemConfigurationRepository configurations;
  private final ConfigurationHistoryRepository history;
  private final ModuleMasterRepository modules;
@@ -10,8 +20,8 @@ import java.time.Instant;import java.util.*;
  private final ConfigurationMapper mapper;
  private final ConfigurationHistoryMapper historyMapper;
  public ConfigurationServiceImpl(SystemConfigurationRepository c,ConfigurationHistoryRepository h,ModuleMasterRepository m,CodeMasterRepository codes,ConfigurationMapper mapper,ConfigurationHistoryMapper historyMapper){configurations=c;history=h;modules=m;this.codes=codes;this.mapper=mapper;this.historyMapper=historyMapper;}
- @Override @PreAuthorize("hasAuthority('CONFIGURATION_CREATE')") public ConfigurationResponse create(SystemConfigurationRequest r,String trace){if(configurations.findByConfigKey(r.configKey()).isPresent())throw new DuplicateResourceException("Configuration key already exists");if(r.moduleId()!=null)modules.findById(r.moduleId()).filter(m->ModuleStatus.ACTIVE.name().equals(m.getStatus())).orElseThrow(()->new ResourceNotFoundException("Active module not found"));SystemConfiguration c=configurations.save(mapper.toEntity(r));ConfigurationHistory h=new ConfigurationHistory();h.setConfigurationId(c.getId());h.setNewValue(r.configValue());h.setChangedBy("system");history.save(h);return mapper.toResponse(c);}
- @Override @PreAuthorize("hasAuthority('CONFIGURATION_UPDATE')") public ConfigurationResponse update(Long id,SystemConfigurationUpdateRequest r,String trace){SystemConfiguration c=configurations.findById(id).orElseThrow(()->new ResourceNotFoundException("Configuration not found"));ConfigurationHistory h=new ConfigurationHistory();h.setConfigurationId(id);h.setOldValue(c.getConfigValue());h.setNewValue(r.configValue());h.setChangedBy("system");mapper.update(r,c);c=configurations.save(c);history.save(h);return mapper.toResponse(c);}
+ @Override @PreAuthorize("hasAuthority('CONFIGURATION_CREATE')") public ConfigurationResponse create(SystemConfigurationRequest r,String trace){if(configurations.findByConfigKey(r.configKey()).isPresent())throw new DuplicateResourceException("Configuration key already exists");if(r.moduleId()!=null)modules.findById(r.moduleId()).filter(m->ModuleStatus.ACTIVE.name().equals(m.getStatus())).orElseThrow(()->new ResourceNotFoundException("Active module not found"));SystemConfiguration c=configurations.save(mapper.toEntity(r));ConfigurationHistory h=new ConfigurationHistory();h.setConfigurationId(c.getId());h.setNewValue(r.configValue());h.setChangedBy("system");history.save(h);log.info("CONFIGURATION_CREATED configurationId={} moduleId={}",c.getId(),c.getModuleId());return mapper.toResponse(c);}
+ @Override @PreAuthorize("hasAuthority('CONFIGURATION_UPDATE')") public ConfigurationResponse update(Long id,SystemConfigurationUpdateRequest r,String trace){SystemConfiguration c=configurations.findById(id).orElseThrow(()->new ResourceNotFoundException("Configuration not found"));ConfigurationHistory h=new ConfigurationHistory();h.setConfigurationId(id);h.setOldValue(c.getConfigValue());h.setNewValue(r.configValue());h.setChangedBy("system");mapper.update(r,c);c=configurations.save(c);history.save(h);log.info("CONFIGURATION_UPDATED configurationId={} moduleId={}",c.getId(),c.getModuleId());return mapper.toResponse(c);}
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('CONFIGURATION_READ')") public ConfigurationResponse get(Long id){return mapper.toResponse(configurations.findById(id).orElseThrow(()->new ResourceNotFoundException("Configuration not found"))); }
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('CONFIGURATION_READ')") public PageResponse<ConfigurationResponse> list(Long moduleId,String status,int page,int size,String sortBy,String sortDirection){if(!Set.of("configKey","configValue","status","updatedAt").contains(sortBy))throw new InvalidRequestException("Unsupported sort field");String field="updatedAt".equals(sortBy)?"updated_at":sortBy;Sort sort="DESC".equalsIgnoreCase(sortDirection)?Sort.by(field).descending():Sort.by(field).ascending();Page<SystemConfiguration> result=configurations.findAll(PageRequest.of(page,size,sort));return new PageResponse<>(mapper.toResponses(result.getContent().stream().filter(c->moduleId==null||moduleId.equals(c.getModuleId())).filter(c->status==null||status.equals(c.getStatus())).toList()),page,size,result.getTotalElements(),result.getTotalPages(),result.isFirst(),result.isLast());}
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('CONFIGURATION_READ')") public ConfigurationResponse getByKey(String key){return mapper.toResponse(configurations.findByConfigKey(key).orElseThrow(()->new ResourceNotFoundException("Configuration not found"))); }

@@ -9,6 +9,16 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * Implements calculation dependency business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class CalculationDependencyServiceImpl implements CalculationDependencyService {
     private final ReconciliationRiskInputProvider riskInputs;

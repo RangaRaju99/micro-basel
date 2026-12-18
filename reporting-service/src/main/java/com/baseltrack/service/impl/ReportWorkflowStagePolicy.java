@@ -4,6 +4,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Defines or coordinates report workflow stage business operations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 final class ReportWorkflowStagePolicy {
     static final String INTERNAL_REGULATORY_GATE = "INTERNAL_REGULATORY_REVIEW_GATE";
     static final String SUBMISSION_EXECUTION = "SUBMISSION_EXECUTION";
@@ -55,6 +65,16 @@ final class ReportWorkflowStagePolicy {
         return QUERY_ASSIGNMENT_PERMISSIONS.get(role);
     }
 
+/**
+ * Defines or coordinates stage business operations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
     record Stage(String code, String requiredRole, String requiredPermission) {
         boolean isSystemGate() {
             return requiredRole == null;

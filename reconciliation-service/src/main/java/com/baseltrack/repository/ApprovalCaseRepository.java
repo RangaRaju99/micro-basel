@@ -9,7 +9,15 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
-/** Queries approval cases through their investigation and bank-owned exception. */
+/** Queries approval cases through their investigation and bank-owned exception.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface ApprovalCaseRepository extends JpaRepository<ApprovalCase, Long> {
     boolean existsByInvestigationId(Long investigationId);
 

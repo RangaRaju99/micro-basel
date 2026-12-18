@@ -7,6 +7,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import io.swagger.v3.oas.annotations.Hidden;
 import java.util.UUID;
+/**
+ * Exposes HTTP endpoints for internal identity operations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController @Hidden public class InternalIdentityController{
  private final InternalIdentityService service;
  public InternalIdentityController(InternalIdentityService s){service=s;}

@@ -1,5 +1,15 @@
 package com.baseltrack.entity; import jakarta.persistence.*;
-@Entity @Table(name="workflow_stages",schema="reporting_schema",uniqueConstraints=@UniqueConstraint(columnNames={"workflow_id","stage_code"}))
+@Entity @Table(name="workflow_stages",schema="reporting_schema",uniqueConstraints=@UniqueConstraint(columnNames={"workflow_id","stage_code"}/**
+ * Maps workflow stage persistence data to the reporting_schema schema. Table: workflow_stages. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
+))
 public class WorkflowStage extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="workflow_id",nullable=false) private Long workflowId;

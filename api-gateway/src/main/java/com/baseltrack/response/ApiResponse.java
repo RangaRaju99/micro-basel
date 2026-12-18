@@ -3,7 +3,15 @@ package com.baseltrack.response;
 import java.time.Instant;
 import java.util.Map;
 
-/** Stable JSON envelope for API Gateway-generated errors. */
+/** Stable JSON envelope for API Gateway-generated errors.
+ *
+ * Module: API Gateway
+ *
+ * Module Owner(s): Not specified in the provided ownership matrix
+ *
+ * Responsibilities:
+ * - Defines the data shape and validation boundary for this contract.
+ */
 public class ApiResponse<T> {
     private boolean success;
     private String message;

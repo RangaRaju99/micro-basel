@@ -6,7 +6,15 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
-/** Parameters for an administrator-authorized OTP batch issuance. */
+/** Parameters for an administrator-authorized OTP batch issuance.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Defines the data shape and validation boundary for this contract.
+ */
 public record GenerateAccessCodeBatchRequest(
         @NotBlank(message = "Employee ID is required") String employeeId,
         @NotNull(message = "OTP purpose is required") AccessCodePurpose purpose,

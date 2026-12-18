@@ -15,6 +15,16 @@ import lombok.extern.slf4j.Slf4j;
 import java.time.Duration;
 import java.util.function.Predicate;
 
+/**
+ * Configures audit delivery resilience runtime behavior and integrations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Declares the framework and integration components used by the module.
+ */
 @Configuration
 @Slf4j
 public class AuditDeliveryResilienceConfiguration {

@@ -5,7 +5,15 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
-/** Validates the bounded pagination contract used by bank-scoped lists. */
+/** Validates the bounded pagination contract used by bank-scoped lists.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Keeps pageable requests responsibilities within the Data Quality & Reconciliation Service boundary.
+ */
 public final class PageableRequests {
     private static final int MAX_PAGE_SIZE = 200;
 

@@ -1,6 +1,16 @@
 package com.baseltrack.service.impl;
 import com.baseltrack.dto.request.RoleRequest;import com.baseltrack.dto.response.*;import com.baseltrack.entity.*;import com.baseltrack.exception.*;import com.baseltrack.repository.*;import com.baseltrack.service.*;import org.springframework.data.domain.*;import org.springframework.security.access.prepost.PreAuthorize;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
+/**
+ * Implements role business operations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service @Transactional public class RoleServiceImpl implements RoleService{private final RoleRepository roles;private final PermissionRepository permissions;private final RolePermissionRepository mappings;private final UserRoleRepository userRoles;private final UserSessionRepository sessions;private final RefreshTokenRepository refreshTokens;private final AuditService audit;public RoleServiceImpl(RoleRepository r,PermissionRepository p,RolePermissionRepository m,UserRoleRepository u,UserSessionRepository s,RefreshTokenRepository t,AuditService a){roles=r;permissions=p;mappings=m;userRoles=u;sessions=s;refreshTokens=t;audit=a;}@Override @PreAuthorize("hasAuthority('ROLE_CREATE')")public RoleResponse create(RoleRequest x,String trace){if(roles.findByName(x.roleName()).isPresent())throw new DuplicateResourceException("Role already exists");Role r=new Role();r.setName(x.roleName());r.setDescription(x.roleDescription());r=roles.save(r);setPermissions(r.getId(),x.permissions());audit.record(null,"ROLE_CREATED","ROLE",r.getId().toString(),trace);return response(r);}
  @Override @PreAuthorize("hasAuthority('ROLE_UPDATE')")public RoleResponse update(Long id,RoleRequest x,String trace){Role r=roles.findById(id).orElseThrow();if(!r.getName().equals(x.roleName())&&roles.findByName(x.roleName()).isPresent())throw new DuplicateResourceException("Role already exists");r.setName(x.roleName());r.setDescription(x.roleDescription());r=roles.save(r);setPermissions(id,x.permissions());revokeAssignedSessions(id);audit.record(null,"ROLE_UPDATED","ROLE",id.toString(),trace);return response(r);}
  @Override @Transactional(readOnly=true)@PreAuthorize("hasAuthority('ROLE_READ')")public RoleResponse get(Long id){return response(roles.findById(id).orElseThrow());}

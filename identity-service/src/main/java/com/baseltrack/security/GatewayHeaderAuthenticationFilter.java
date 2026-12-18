@@ -17,8 +17,17 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 
-/** Builds authentication only after verifying a signed gateway or service request. */
+/** Builds authentication only after verifying a signed gateway or service request.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 @Component
+@lombok.extern.slf4j.Slf4j
 public class GatewayHeaderAuthenticationFilter extends OncePerRequestFilter {
     private final InternalRequestSigner signer;
     private final String serviceName;
@@ -75,6 +84,7 @@ public class GatewayHeaderAuthenticationFilter extends OncePerRequestFilter {
                 }
             }
         } catch (IllegalArgumentException exception) {
+            log.warn("INTERNAL_REQUEST_REJECTED reason=INVALID_TRUSTED_IDENTITY");
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid internal request");
         } finally {
             SecurityContextHolder.clearContext();

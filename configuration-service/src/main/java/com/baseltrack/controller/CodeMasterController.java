@@ -3,6 +3,16 @@ import com.baseltrack.dto.request.*;import com.baseltrack.dto.response.*;import 
 import jakarta.validation.Valid;import jakarta.validation.constraints.*;
 import org.springframework.http.ResponseEntity;import org.springframework.security.access.prepost.PreAuthorize;import org.springframework.web.bind.annotation.*;import org.springframework.web.multipart.MultipartFile;
 import java.io.BufferedReader;import java.io.InputStreamReader;import java.nio.charset.StandardCharsets;import java.util.*;
+/**
+ * Exposes HTTP endpoints for code master operations.
+ *
+ * Module: Configuration & Audit Service
+ *
+ * Module Owner(s): Lakshmi
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController @RequestMapping("/api/code-masters")
 public class CodeMasterController {
  private final CodeMasterService service;

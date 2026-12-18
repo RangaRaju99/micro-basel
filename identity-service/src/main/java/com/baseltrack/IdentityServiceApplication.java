@@ -6,6 +6,16 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.Profiles;
 import org.springframework.scheduling.annotation.EnableScheduling;
+/**
+ * Bootstraps the Identity & Access Service application.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Configures and starts the Spring Boot application context.
+ */
 @SpringBootApplication @EnableFeignClients @EnableScheduling
 @Slf4j
 public class IdentityServiceApplication {

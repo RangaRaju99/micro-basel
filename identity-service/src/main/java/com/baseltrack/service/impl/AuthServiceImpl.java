@@ -9,6 +9,7 @@ import com.baseltrack.repository.*;
 import com.baseltrack.security.*;
 import com.baseltrack.service.*;
 import com.baseltrack.util.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -16,7 +17,18 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.*;
 import java.util.*;
 
+/**
+ * Implements authentication business operations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
+@Slf4j
 public class AuthServiceImpl implements AuthService {
         private final UserRepository users;
         private final PasswordPolicyRepository policies;
@@ -54,6 +66,18 @@ public class AuthServiceImpl implements AuthService {
                 this.sessionLifetimeMs = sessionLifetimeMs;
         }
 
+        /**
+         * Authenticates credentials, applies account and password-policy checks,
+         * and starts a session with access and refresh tokens.
+         *
+         * @param request validated username and password
+         * @param traceId correlation identifier for the authentication audit event
+         * @return access and refresh tokens with the authenticated user context
+         * @throws InvalidCredentialsException when the username or password is invalid
+         * @throws AccountLockedException when the account is locked
+         * @throws AccountDisabledException when the account is inactive
+         * @throws InvalidPasswordException when the password has expired
+         */
         @Override
         @Transactional(noRollbackFor = InvalidCredentialsException.class)
         public LoginResponse login(LoginRequest request, String traceId) {
@@ -73,6 +97,14 @@ public class AuthServiceImpl implements AuthService {
                 return issueLogin(user, traceId, "LOGIN_SUCCESS");
         }
 
+        /**
+         * Completes OTP authentication for an eligible user and starts a session.
+         *
+         * @param user user whose OTP has already been verified
+         * @param traceId correlation identifier for the authentication audit event
+         * @return access and refresh tokens with the authenticated user context
+         * @throws InvalidCredentialsException when the user is locked, inactive, or expired
+         */
         @Override
         @Transactional
         public LoginResponse loginAfterOtp(User user, String traceId) {
@@ -109,10 +141,22 @@ public class AuthServiceImpl implements AuthService {
                                 List.of(context.role()), context.permissions(), context.bankIds(),
                                 sessionId.toString());
                 audit.record(user.getId(), auditAction, "USER", String.valueOf(user.getId()), traceId);
+                log.info("AUTHENTICATION_SUCCEEDED action={} userId={} sessionId={}",
+                                auditAction, user.getId(), sessionId);
                 return new LoginResponse(access, refresh, user.getId(), user.getUsername(), context.role(),
                                 context.bankIds(), now);
         }
 
+        /**
+         * Logs out the authenticated user's session, revokes its refresh tokens,
+         * and records the audit event.
+         *
+         * @param sessionId session to terminate
+         * @param traceId correlation identifier for the audit event
+         * @return confirmation and logout time
+         * @throws ResourceNotFoundException when the session does not exist
+         * @throws BankAccessDeniedException when the session belongs to another user
+         */
         @Override
         @Transactional
         public MessageResponse logout(UUID sessionId, String traceId) {
@@ -130,9 +174,20 @@ public class AuthServiceImpl implements AuthService {
                         refreshTokens.save(t);
                 });
                 audit.record(Long.valueOf(principal.userId()), "LOGOUT", "SESSION", sessionId.toString(), traceId);
+                log.info("SESSION_LOGGED_OUT userId={} sessionId={}", principal.userId(), sessionId);
                 return new MessageResponse("Logout completed", now);
         }
 
+        /**
+         * Rotates a refresh token and issues a new access token for the active session.
+         *
+         * @param request refresh token to rotate
+         * @param traceId correlation identifier for the audit event
+         * @return replacement access and refresh tokens
+         * @throws InvalidRefreshTokenException when the token is invalid, expired, or revoked
+         * @throws SessionExpiredException when the associated session is no longer active
+         * @throws AccountDisabledException when the user is no longer active
+         */
         @Override
         @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
         public TokenResponse refresh(RefreshTokenRequest request, String traceId) {
@@ -169,6 +224,7 @@ public class AuthServiceImpl implements AuthService {
                                 List.of(context.role()), context.permissions(), context.bankIds(),
                                 session.getSessionId().toString());
                 audit.record(user.getId(), "TOKEN_REFRESHED", "SESSION", session.getSessionId().toString(), traceId);
+                log.info("SESSION_REFRESHED userId={} sessionId={}", user.getId(), session.getSessionId());
                 return new TokenResponse(access, replacement);
         }
 
@@ -186,6 +242,17 @@ public class AuthServiceImpl implements AuthService {
                 return new ResetTokenResponse(true, token.getExpiresAt());
         }
 
+        /**
+         * Validates reset authorization and password policy, changes the password,
+         * consumes outstanding reset tokens, and revokes existing sessions.
+         *
+         * @param request validated reset token and new password
+         * @param traceId correlation identifier for the audit event
+         * @return password-reset confirmation and completion time
+         * @throws InvalidPasswordException when confirmation does not match
+         * @throws InvalidResetTokenException when the reset token is invalid or expired
+         * @throws PasswordPolicyViolationException when password policy or history is violated
+         */
         @Override
         @Transactional
         public MessageResponse resetPassword(ResetPasswordRequest request, String traceId) {
@@ -217,9 +284,19 @@ public class AuthServiceImpl implements AuthService {
                 }
                 revokeSessions(user.getId());
                 audit.record(user.getId(), "PASSWORD_RESET", "USER", String.valueOf(user.getId()), traceId);
+                log.info("PASSWORD_RESET_COMPLETED userId={}", user.getId());
                 return new MessageResponse("Password reset completed", now);
         }
 
+        /**
+         * Changes the authenticated user's password and revokes active sessions.
+         *
+         * @param request current and replacement passwords
+         * @param traceId correlation identifier for the audit event
+         * @return password-change confirmation and completion time
+         * @throws InvalidPasswordException when the current password or confirmation is invalid
+         * @throws PasswordPolicyViolationException when password policy or history is violated
+         */
         @Override
         @Transactional
         public MessageResponse changePassword(ChangePasswordRequest request, String traceId) {
@@ -240,6 +317,7 @@ public class AuthServiceImpl implements AuthService {
                 history.save(passwordHistory(user, encoded));
                 revokeSessions(user.getId());
                 audit.record(user.getId(), "PASSWORD_CHANGED", "USER", String.valueOf(user.getId()), traceId);
+                log.info("PASSWORD_CHANGED userId={}", user.getId());
                 return new MessageResponse("Password changed successfully", Instant.now());
         }
 

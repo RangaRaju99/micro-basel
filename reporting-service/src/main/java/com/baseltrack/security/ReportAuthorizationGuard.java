@@ -7,6 +7,16 @@ import org.springframework.util.AntPathMatcher;
 
 import java.util.Set;
 
+/**
+ * Enforces report authorization security or request-boundary behavior.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 @Component
 public class ReportAuthorizationGuard {
     private static final AntPathMatcher PATHS = new AntPathMatcher();

@@ -5,6 +5,16 @@ import org.slf4j.MDC;
 import org.springframework.http.*;
 import org.springframework.web.context.request.*;
 import java.util.*;
+/**
+ * Provides reusable response utility behavior.
+ *
+ * Module: Configuration & Audit Service
+ *
+ * Module Owner(s): Lakshmi
+ *
+ * Responsibilities:
+ * - Keeps shared helper behavior isolated from business workflows.
+ */
 public final class ResponseUtil {
  private ResponseUtil(){}
  public static ResponseEntity<ApiResponse<?>> success(ApiResponse<?> response){

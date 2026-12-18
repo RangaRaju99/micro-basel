@@ -16,6 +16,16 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Configures feign runtime behavior and integrations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Declares the framework and integration components used by the module.
+ */
 @Configuration
 public class FeignConfig {
     private final InternalRequestSigner signer;

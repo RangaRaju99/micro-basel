@@ -15,12 +15,26 @@ import com.baseltrack.repository.CalculationApprovalRepository;
 import com.baseltrack.repository.CalculationHistoryRepository;
 import com.baseltrack.security.CalculationPrincipalAccess;
 import com.baseltrack.service.CalculationApprovalService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 
+/**
+ * Implements calculation approval business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
+@Slf4j
 public class CalculationApprovalServiceImpl implements CalculationApprovalService {
     private final CalculationExecutionSupport execution;
     private final CalculationApprovalRepository approvals;
@@ -51,6 +65,8 @@ public class CalculationApprovalServiceImpl implements CalculationApprovalServic
         if (request.remarks() == null || request.remarks().isBlank()) {
             throw new InvalidRequestException("Approval remarks are required");
         }
+        log.warn("CALCULATION_APPROVAL_BLOCKED calculationId={} actorId={} reason=DEPENDENCY_UNAVAILABLE",
+                run.getId(), actorId);
         throw new CalculationDependencyException(CalculationExecutionSupport.ELIGIBILITY_BLOCKER);
     }
 
@@ -79,6 +95,21 @@ public class CalculationApprovalServiceImpl implements CalculationApprovalServic
         execution.recordHistory(
                 run.getId(), "REJECTED", actorId, reason,
                 CalculationStatus.COMPLETED.name(), CalculationStatus.REJECTED.name());
+        Long rejectedCalculationId = run.getId();
+        Long approvalId = saved.getId();
+        Runnable logDecision = () -> log.info(
+                "CALCULATION_REJECTED calculationId={} approvalId={} actorId={}",
+                rejectedCalculationId, approvalId, actorId);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    logDecision.run();
+                }
+            });
+        } else {
+            logDecision.run();
+        }
         return mapper.toRejectionResponse(saved);
     }
 

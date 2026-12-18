@@ -9,7 +9,6 @@ logs
 *.log
 .idea
 .vscode
-deployment/podman/runtime-env
 !eureka-server/target/
 !eureka-server/target/eureka-server-1.0.0.jar
 !api-gateway/target/

@@ -8,6 +8,16 @@ import org.mapstruct.ReportingPolicy;
 
 import java.util.List;
 
+/**
+ * Maps dq file data between application representations.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Centralizes conversion between domain and transport data.
+ */
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface DqFileMapper {
     @Mapping(target = "status", expression = "java(com.baseltrack.enums.DqFileStatus.valueOf(file.getStatus()).name())")

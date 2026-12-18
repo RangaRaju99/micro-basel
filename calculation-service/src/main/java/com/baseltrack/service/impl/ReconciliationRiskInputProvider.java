@@ -14,6 +14,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
 
+/**
+ * Defines or coordinates reconciliation risk input provider business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 @Component
 @Slf4j
 public class ReconciliationRiskInputProvider {

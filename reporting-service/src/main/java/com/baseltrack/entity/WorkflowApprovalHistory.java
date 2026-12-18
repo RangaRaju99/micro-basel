@@ -9,6 +9,16 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
+/**
+ * Maps workflow approval history persistence data to the reporting_schema schema. Table: workflow_approval_history. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity
 @Table(name = "workflow_approval_history", schema = "reporting_schema")
 public class WorkflowApprovalHistory extends BaseEntity {

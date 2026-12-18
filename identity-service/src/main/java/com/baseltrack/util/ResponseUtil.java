@@ -11,6 +11,16 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Provides reusable response utility behavior.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Keeps shared helper behavior isolated from business workflows.
+ */
 public final class ResponseUtil {
     private ResponseUtil() {}
 

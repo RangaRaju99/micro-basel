@@ -3,6 +3,16 @@ package com.baseltrack.service;
 import com.baseltrack.dto.request.DqRequests;
 import com.baseltrack.dto.response.DqResponses;
 
+/**
+ * Defines or coordinates dq validation business operations.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 public interface DqValidationService {
     DqResponses.FileEnvelope createFile(DqRequests.CreateFileRequest request, Long bankId, Long actorId);
     DqResponses.FileEnvelope getFile(Long fileId, Long bankId);

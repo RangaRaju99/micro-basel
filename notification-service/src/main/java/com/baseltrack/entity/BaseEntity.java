@@ -10,7 +10,15 @@ import org.springframework.data.annotation.LastModifiedBy;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-/** Provides immutable creation metadata and automatically maintained modification metadata. */
+/** Provides immutable creation metadata and automatically maintained modification metadata.
+ *
+ * Module: Query & Notification Service
+ *
+ * Module Owner(s): Gowtham, Sankarrao, Subiksha
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @MappedSuperclass
 @EntityListeners(AuditingEntityListener.class)
 public abstract class BaseEntity {

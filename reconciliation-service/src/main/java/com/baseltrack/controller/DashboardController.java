@@ -13,7 +13,15 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Exposes repository-aggregated dashboards after validating trusted bank scope. */
+/** Exposes repository-aggregated dashboards after validating trusted bank scope.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController
 public class DashboardController {
     private final ReconciliationDashboardService reconciliation;

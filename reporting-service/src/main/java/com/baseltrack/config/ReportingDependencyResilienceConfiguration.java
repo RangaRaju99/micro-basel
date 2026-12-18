@@ -15,6 +15,16 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Duration;
 import java.util.function.Predicate;
 
+/**
+ * Configures reporting dependency resilience runtime behavior and integrations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Declares the framework and integration components used by the module.
+ */
 @Configuration
 @Slf4j
 public class ReportingDependencyResilienceConfiguration {

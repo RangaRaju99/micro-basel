@@ -10,6 +10,7 @@ import com.baseltrack.repository.*;
 import com.baseltrack.service.DqValidationService;
 import com.baseltrack.service.WorkflowAuditService;
 import com.baseltrack.util.SafeValidationRuleEngine;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,8 +18,19 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 
+/**
+ * Implements dq validation business operations.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 @Transactional
+@Slf4j
 public class DqValidationServiceImpl implements DqValidationService {
     private static final String VALIDATED_INPUTS_BLOCKED_REASON =
             "Approved validated-input contract and reconciliation approval evidence are unavailable";
@@ -63,6 +75,15 @@ public class DqValidationServiceImpl implements DqValidationService {
         this.audit = audit;
     }
 
+    /**
+     * Creates a validation rule after checking that its expression can be evaluated.
+     *
+     * @param request validation-rule definition
+     * @param actorId authenticated actor recorded in the audit event
+     * @return created rule and its current version
+     * @throws DuplicateResourceException when a rule with the same code exists
+     * @throws InvalidRuleExpressionException when the expression is invalid
+     */
     @Override
     @PreAuthorize("hasAuthority('DQ_UPDATE')")
     public DqResponses.FileEnvelope createFile(DqRequests.CreateFileRequest request, Long bankId, Long actorId) {
@@ -75,6 +96,7 @@ public class DqValidationServiceImpl implements DqValidationService {
         file = files.save(file);
         audit.record("DQ_FILE", "CREATE_QUARANTINED", actorId,
                 new AuditPayload(file.getId(), bankId, file.getChecksum()));
+        log.info("DQ_FILE_QUARANTINED fileId={} bankId={}", file.getId(), bankId);
         return new DqResponses.FileEnvelope(fileMapper.toResponse(file));
     }
 
@@ -92,6 +114,16 @@ public class DqValidationServiceImpl implements DqValidationService {
         return new DqResponses.FilesEnvelope(fileMapper.toResponses(files.findByBankIdOrderByCreatedAtDesc(bankId)));
     }
 
+    /**
+     * Validates and applies a rule update, then increments its version.
+     *
+     * @param ruleId rule to update
+     * @param request replacement rule definition
+     * @param actorId authenticated actor recorded in the audit event
+     * @return updated rule and version
+     * @throws ValidationRuleNotFoundException when the rule does not exist
+     * @throws InvalidRuleExpressionException when the expression is invalid
+     */
     @Override
     @PreAuthorize("hasAuthority('DQ_UPDATE')")
     public DqResponses.RuleEnvelope createRule(DqRequests.CreateRuleRequest request, Long actorId) {
@@ -106,9 +138,20 @@ public class DqValidationServiceImpl implements DqValidationService {
         }
         ValidationRule rule = rules.save(ruleMapper.toEntity(request));
         audit.record("VALIDATION_RULE", "CREATE", actorId, new AuditPayload(rule.getId(), null, rule.getCode()));
+        log.info("DQ_RULE_CREATED ruleId={} version={}", rule.getId(), rule.getVersion());
         return new DqResponses.RuleEnvelope(ruleMapper.toResponse(rule));
     }
 
+    /**
+     * Creates a validation-run record for an eligible clean file. The current
+     * implementation records a blocked run when the validated content source is unavailable.
+     *
+     * @param request file and optional rule-version selection
+     * @param bankId bank scope for the file
+     * @param actorId authenticated actor recorded in the audit event
+     * @return persisted validation-run state
+     * @throws InvalidStateException when the file is not eligible for validation
+     */
     @Override
     @PreAuthorize("hasAuthority('DQ_UPDATE')")
     public DqResponses.RuleEnvelope updateRule(Long ruleId, DqRequests.UpdateRuleRequest request, Long actorId) {
@@ -124,6 +167,7 @@ public class DqValidationServiceImpl implements DqValidationService {
         rule.setVersion(rule.getVersion() + 1);
         rule = rules.save(rule);
         audit.record("VALIDATION_RULE", "UPDATE", actorId, new AuditPayload(rule.getId(), null, rule.getStatus()));
+        log.info("DQ_RULE_UPDATED ruleId={} version={}", rule.getId(), rule.getVersion());
         return new DqResponses.RuleEnvelope(ruleMapper.toResponse(rule));
     }
 
@@ -162,6 +206,8 @@ public class DqValidationServiceImpl implements DqValidationService {
         run = runs.save(run);
         audit.record("VALIDATION_RUN", "CREATE_BLOCKED_RUN", actorId,
                 new AuditPayload(run.getId(), bankId, run.getStatus()));
+        log.info("DQ_VALIDATION_RUN_RECORDED runId={} fileId={} bankId={} outcome=BLOCKED",
+                run.getId(), file.getId(), bankId);
         return new DqResponses.RunEnvelope(runMapper.toResponse(run));
     }
 
@@ -205,6 +251,8 @@ public class DqValidationServiceImpl implements DqValidationService {
         issue.setStatus(IssueStatus.OPEN.name());
         issue = issues.save(issue);
         audit.record("VALIDATION_ISSUE", "CREATE", actorId, new AuditPayload(issue.getId(), bankId, issue.getStatus()));
+        log.info("DQ_ISSUE_CREATED issueId={} runId={} bankId={}",
+                issue.getId(), run.getId(), bankId);
         return new DqResponses.IssueEnvelope(issueMapper.toResponse(issue));
     }
 
@@ -243,6 +291,7 @@ public class DqValidationServiceImpl implements DqValidationService {
         issue = issues.save(issue);
         audit.record("VALIDATION_ISSUE", "RESOLVE", actorId,
                 new AuditPayload(issue.getId(), bankId, issue.getStatus()));
+        log.info("DQ_ISSUE_RESOLVED issueId={} bankId={}", issue.getId(), bankId);
         return new DqResponses.IssueEnvelope(issueMapper.toResponse(issue));
     }
 
@@ -262,6 +311,7 @@ public class DqValidationServiceImpl implements DqValidationService {
         issue = issues.save(issue);
         audit.record("VALIDATION_ISSUE", "REVALIDATE", actorId,
                 new AuditPayload(issue.getId(), bankId, issue.getStatus()));
+        log.info("DQ_ISSUE_REVALIDATION_QUEUED issueId={} bankId={}", issue.getId(), bankId);
         return new DqResponses.RevalidationResponse("QUEUED", issueMapper.toResponse(issue));
     }
 
@@ -327,6 +377,16 @@ public class DqValidationServiceImpl implements DqValidationService {
         }
     }
 
+        /**
+     * Defines or coordinates audit payload business operations.
+     *
+     * Module: Data Quality & Reconciliation Service
+     *
+     * Module Owner(s): Yogapriya, Sathish
+     *
+     * Responsibilities:
+     * - Provides the service-level contract or workflow for this module.
+     */
     private record AuditPayload(Long resourceId, Long bankId, String state) {
     }
 }

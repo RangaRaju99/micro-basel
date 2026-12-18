@@ -1,5 +1,15 @@
 package com.baseltrack.entity;
 import jakarta.persistence.*; import java.time.Instant; import java.util.UUID;
+/**
+ * Maps audit outbox persistence data to the identity_schema schema. Table: audit_outbox. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="audit_outbox",schema="identity_schema")
 public class AuditOutbox extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

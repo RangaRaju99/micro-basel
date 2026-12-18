@@ -43,6 +43,16 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/**
+ * Configures remote development access bootstrap runtime behavior and integrations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Declares the framework and integration components used by the module.
+ */
 @Component
 @Profile("remote-development-bootstrap")
 @ConditionalOnProperty(name = "app.remote-development.bootstrap.enabled", havingValue = "true")
@@ -748,42 +758,162 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
         return (int) plan.roles().stream().filter(role -> role.id() == null).count();
     }
 
+/**
+ * Configures database target runtime behavior and integrations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Declares the framework and integration components used by the module.
+ */
     record DatabaseTarget(String host, int port, String database) {
     }
 
+        /**
+     * Configures employee role runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record EmployeeRole(String employeeId, String roleName) {
     }
 
+        /**
+     * Configures employee details runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record EmployeeDetails(String email, List<String> bankCodes) {
     }
 
+        /**
+     * Configures bank details runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record BankDetails(String name, String country, String status) {
     }
 
+        /**
+     * Configures fixture runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record Fixture(
             Map<String, EmployeeDetails> employees,
             Map<String, List<String>> rolePermissions,
             Map<String, BankDetails> banks) {
     }
 
+        /**
+     * Configures bank row runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record BankRow(long id, String name, String country, String status) {
     }
 
+        /**
+     * Configures role row runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record RoleRow(long id, String status) {
     }
 
+        /**
+     * Configures user row runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record UserRow(long id, String username, String email, String status, boolean accountLocked) {
     }
 
+        /**
+     * Configures bank plan runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record BankPlan(String code, BankDetails details, Long id) {
     }
 
+        /**
+     * Configures role plan runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record RolePlan(String name, Long id, Set<String> permissionCodes) {
     }
 
+        /**
+     * Configures user plan runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record UserPlan(EmployeeRole employee, EmployeeDetails details, Long id) {
     }
 
+        /**
+     * Configures plan runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record Plan(
             List<BankPlan> banks,
             List<RolePlan> roles,
@@ -803,6 +933,16 @@ public class RemoteDevelopmentAccessBootstrap implements ApplicationRunner {
         }
     }
 
+        /**
+     * Configures permission row runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record PermissionRow(long id, String code) {
     }
 }

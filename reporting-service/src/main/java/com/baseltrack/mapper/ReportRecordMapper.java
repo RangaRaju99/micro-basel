@@ -11,6 +11,16 @@ import org.mapstruct.ReportingPolicy;
 
 import java.util.List;
 
+/**
+ * Maps report record data between application representations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Centralizes conversion between domain and transport data.
+ */
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface ReportRecordMapper {
     @BeanMapping(ignoreByDefault = true)

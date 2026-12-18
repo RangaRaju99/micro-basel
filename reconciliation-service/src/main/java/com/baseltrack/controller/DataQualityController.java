@@ -13,7 +13,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-/** Provides typed, bank-scoped DQ file, validation, issue and readiness endpoints. */
+/** Provides typed, bank-scoped DQ file, validation, issue and readiness endpoints.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController
 public class DataQualityController {
     private final DqValidationService dqService;

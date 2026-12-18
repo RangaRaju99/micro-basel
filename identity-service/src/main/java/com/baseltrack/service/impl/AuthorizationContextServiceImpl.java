@@ -1,6 +1,16 @@
 package com.baseltrack.service.impl;
 import com.baseltrack.entity.*; import com.baseltrack.repository.*; import com.baseltrack.security.AuthorizationContext; import com.baseltrack.service.AuthorizationContextService; import org.springframework.stereotype.Service;
 import java.util.*;
+/**
+ * Implements authorization context business operations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service public class AuthorizationContextServiceImpl implements AuthorizationContextService {
  private final UserRoleRepository userRoles; private final RoleRepository roles; private final RolePermissionRepository rolePermissions; private final PermissionRepository permissions; private final UserBankAccessRepository bankAccess; private final BankRepository banks;
  public AuthorizationContextServiceImpl(UserRoleRepository ur,RoleRepository r,RolePermissionRepository rp,PermissionRepository p,UserBankAccessRepository ba,BankRepository b){userRoles=ur;roles=r;rolePermissions=rp;permissions=p;bankAccess=ba;banks=b;}

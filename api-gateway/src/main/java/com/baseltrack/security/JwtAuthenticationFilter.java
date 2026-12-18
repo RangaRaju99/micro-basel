@@ -22,6 +22,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Enforces JWT authentication security or request-boundary behavior.
+ *
+ * Module: API Gateway
+ *
+ * Module Owner(s): Not specified in the provided ownership matrix
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 public class JwtAuthenticationFilter implements WebFilter {
     private final JwtService jwt;
     private final TargetedInternalRequestSigner signer;

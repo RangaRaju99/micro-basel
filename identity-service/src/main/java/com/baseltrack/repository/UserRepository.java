@@ -9,6 +9,16 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
+/**
+ * Provides persistence access for user records.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface UserRepository extends JpaRepository<User,Long>{
  @Lock(LockModeType.PESSIMISTIC_WRITE) Optional<User> findByUsername(String username);
  @Query("select user from User user where user.username = :username")

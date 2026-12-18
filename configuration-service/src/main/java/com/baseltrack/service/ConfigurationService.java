@@ -1,5 +1,15 @@
 package com.baseltrack.service;
 import com.baseltrack.dto.request.*; import com.baseltrack.dto.response.*;
+/**
+ * Defines or coordinates configuration business operations.
+ *
+ * Module: Configuration & Audit Service
+ *
+ * Module Owner(s): Lakshmi
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 public interface ConfigurationService {
  ConfigurationResponse create(SystemConfigurationRequest request,String traceId);
  ConfigurationResponse update(Long configId,SystemConfigurationUpdateRequest request,String traceId);

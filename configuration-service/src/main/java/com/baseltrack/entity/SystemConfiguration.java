@@ -1,5 +1,15 @@
 package com.baseltrack.entity;
 import jakarta.persistence.*; import java.time.Instant;
+/**
+ * Maps system persistence data to the configuration_schema schema. Table: system_configurations. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Configuration & Audit Service
+ *
+ * Module Owner(s): Lakshmi
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="system_configurations",schema="configuration_schema")
 public class SystemConfiguration extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

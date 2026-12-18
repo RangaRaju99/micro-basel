@@ -11,6 +11,16 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 
 import java.time.Duration;
 
+/**
+ * Configures session verification resilience runtime behavior and integrations.
+ *
+ * Module: API Gateway
+ *
+ * Module Owner(s): Not specified in the provided ownership matrix
+ *
+ * Responsibilities:
+ * - Declares the framework and integration components used by the module.
+ */
 @Configuration
 @Slf4j
 public class SessionVerificationResilienceConfiguration {

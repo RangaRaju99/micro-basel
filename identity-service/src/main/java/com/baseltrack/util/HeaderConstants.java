@@ -1,5 +1,15 @@
 package com.baseltrack.util;
 
+/**
+ * Provides header behavior in the Identity & Access Service module.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Keeps header responsibilities within the Identity & Access Service boundary.
+ */
 public final class HeaderConstants {
     private HeaderConstants() {
     }

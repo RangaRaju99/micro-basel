@@ -1,6 +1,16 @@
 package com.baseltrack.entity;
 import jakarta.persistence.*;
 import java.time.*;
+/**
+ * Maps data submission persistence data to the ingestion_schema schema. Table: data_submissions. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Data Ingestion Service
+ *
+ * Module Owner(s): Bhavya, Yogapriya
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="data_submissions",schema="ingestion_schema")
 public class DataSubmission extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

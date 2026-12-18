@@ -7,7 +7,15 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
-/** Bank-scoped DQ validation-run and aggregate queries. */
+/** Bank-scoped DQ validation-run and aggregate queries.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface ValidationRunRepository extends JpaRepository<ValidationRun, Long> {
     List<ValidationRun> findByDataQualityFileId(Long id);
 

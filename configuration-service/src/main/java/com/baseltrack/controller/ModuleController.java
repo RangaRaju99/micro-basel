@@ -1,6 +1,16 @@
 package com.baseltrack.controller;
 import com.baseltrack.dto.request.*;import com.baseltrack.response.ApiResponse;import com.baseltrack.service.ModuleService;import com.baseltrack.util.ResponseUtil;
 import jakarta.validation.Valid;import jakarta.validation.constraints.*;import org.springframework.http.ResponseEntity;import org.springframework.web.bind.annotation.*;
+/**
+ * Exposes HTTP endpoints for module operations.
+ *
+ * Module: Configuration & Audit Service
+ *
+ * Module Owner(s): Lakshmi
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController @RequestMapping("/api/modules")
 public class ModuleController{private final ModuleService service;public ModuleController(ModuleService s){service=s;}
  @PostMapping public ResponseEntity<ApiResponse<?>>create(@Valid @RequestBody ModuleRequest r,@RequestHeader(name="X-Correlation-Id",required=false)String trace){return ResponseUtil.success(ApiResponse.ok("Module created",trace,service.create(r,trace))); }

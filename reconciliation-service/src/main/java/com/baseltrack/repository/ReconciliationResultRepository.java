@@ -7,7 +7,15 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
-/** Persistence queries for reconciliation results belonging to a scoped run. */
+/** Persistence queries for reconciliation results belonging to a scoped run.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface ReconciliationResultRepository extends JpaRepository<ReconciliationResult, Long> {
     List<ReconciliationResult> findByReconciliationRunIdOrderByIdAsc(Long id);
 

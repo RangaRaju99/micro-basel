@@ -1,9 +1,9 @@
 # Swagger login, OTP, and password recovery
 
-This sequence is the same for local and remote-database runs when the Java
-services are running on this computer. Use the Gateway Swagger UI:
+This sequence is the same for local and remote-database runs. Use the Gateway
+Swagger UI on the machine running the application:
 
-<http://localhost:8080/swagger-ui/index.html>
+<http://localhost:8020/swagger-ui/index.html>
 
 For applications deployed elsewhere, substitute the approved Gateway base URL.
 Select **identity-service** in Swagger. Supply a unique `X-Correlation-Id` on

@@ -21,6 +21,7 @@ import com.baseltrack.repository.BusinessExceptionRecordRepository;
 import com.baseltrack.repository.InvestigationCaseRepository;
 import com.baseltrack.service.ApprovalCaseService;
 import com.baseltrack.service.WorkflowAuditService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -30,9 +31,18 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 
-/** Enforces one approval decision per submitted investigation with trusted actor identity. */
+/** Enforces one approval decision per submitted investigation with trusted actor identity.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 @Transactional
+@Slf4j
 public class ApprovalCaseServiceImpl implements ApprovalCaseService {
     private final ApprovalCaseRepository approvals;
     private final InvestigationCaseRepository investigations;
@@ -77,6 +87,8 @@ public class ApprovalCaseServiceImpl implements ApprovalCaseService {
         }
         audit.record("APPROVAL_CASE", "CREATE", actorId,
                 new AuditPayload(approval.getId(), investigation.getId(), "PENDING"));
+        log.info("APPROVAL_CASE_CREATED approvalId={} investigationId={} actorId={}",
+                approval.getId(), investigation.getId(), actorId);
         return new WorkflowResponses.ApprovalCaseEnvelope(mapper.toResponse(approval));
     }
 
@@ -134,6 +146,8 @@ public class ApprovalCaseServiceImpl implements ApprovalCaseService {
         }
         audit.record("APPROVAL_CASE", decision, actorId,
                 new AuditPayload(approval.getId(), investigation.getId(), decision));
+        log.info("APPROVAL_CASE_DECIDED approvalId={} investigationId={} actorId={} outcome={}",
+                approval.getId(), investigation.getId(), actorId, decision);
         return new WorkflowResponses.ApprovalCaseEnvelope(mapper.toResponse(approval));
     }
 
@@ -163,6 +177,16 @@ public class ApprovalCaseServiceImpl implements ApprovalCaseService {
         }
     }
 
+        /**
+     * Defines or coordinates audit payload business operations.
+     *
+     * Module: Data Quality & Reconciliation Service
+     *
+     * Module Owner(s): Yogapriya, Sathish
+     *
+     * Responsibilities:
+     * - Provides the service-level contract or workflow for this module.
+     */
     private record AuditPayload(Long approvalId, Long investigationId, String status) {
     }
 }

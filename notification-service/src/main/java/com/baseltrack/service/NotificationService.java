@@ -5,6 +5,16 @@ import com.baseltrack.dto.request.InternalNotificationEventRequest;
 import com.baseltrack.dto.response.InternalNotificationEventResponse;
 import java.util.List;
 import java.util.Map;
+/**
+ * Defines or coordinates notification business operations.
+ *
+ * Module: Query & Notification Service
+ *
+ * Module Owner(s): Gowtham, Sankarrao, Subiksha
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 public interface NotificationService{
  NotificationResponse create(CreateNotificationRequest r);
  NotificationResponse get(Long id);

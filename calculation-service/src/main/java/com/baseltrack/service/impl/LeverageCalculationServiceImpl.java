@@ -8,6 +8,16 @@ import com.baseltrack.service.LeverageCalculationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Implements leverage calculation business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class LeverageCalculationServiceImpl implements LeverageCalculationService {
     private final CalculationExecutionSupport execution;

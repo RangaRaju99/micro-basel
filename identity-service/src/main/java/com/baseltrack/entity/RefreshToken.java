@@ -1,5 +1,15 @@
 package com.baseltrack.entity;
 import jakarta.persistence.*; import java.time.Instant; import java.util.UUID;
+/**
+ * Maps refresh token persistence data to the identity_schema schema. Table: refresh_tokens. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="refresh_tokens",schema="identity_schema")
 public class RefreshToken extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

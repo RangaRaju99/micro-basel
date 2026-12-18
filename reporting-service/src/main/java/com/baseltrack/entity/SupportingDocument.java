@@ -1,4 +1,14 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
+/**
+ * Maps supporting document persistence data to the reporting_schema schema. Table: supporting_documents. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="supporting_documents",schema="reporting_schema")
 public class SupportingDocument extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

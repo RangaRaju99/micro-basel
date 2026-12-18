@@ -11,7 +11,15 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.List;
 
-/** Creates HS256 access tokens after authentication has been completed by the identity workflow. */
+/** Creates HS256 access tokens after authentication has been completed by the identity workflow.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 @Service
 public class JwtTokenService {
     private final SecretKey key;

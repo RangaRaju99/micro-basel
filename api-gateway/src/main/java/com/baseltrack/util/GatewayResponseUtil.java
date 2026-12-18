@@ -12,6 +12,16 @@ import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
+/**
+ * Provides reusable gateway response utility behavior.
+ *
+ * Module: API Gateway
+ *
+ * Module Owner(s): Not specified in the provided ownership matrix
+ *
+ * Responsibilities:
+ * - Keeps shared helper behavior isolated from business workflows.
+ */
 public final class GatewayResponseUtil {
     private GatewayResponseUtil() {}
 

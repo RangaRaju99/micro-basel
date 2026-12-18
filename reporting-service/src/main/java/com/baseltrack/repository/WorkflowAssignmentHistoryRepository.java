@@ -11,6 +11,16 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
+/**
+ * Provides persistence access for workflow assignment history records.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface WorkflowAssignmentHistoryRepository extends JpaRepository<WorkflowAssignmentHistory, Long> {
     List<WorkflowAssignmentHistory> findByWorkflowAssignmentIdOrderByCreatedAt(Long assignmentId);
 

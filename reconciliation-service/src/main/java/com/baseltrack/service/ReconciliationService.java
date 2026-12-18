@@ -9,7 +9,15 @@ import org.springframework.data.domain.Pageable;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Reconciliation run operations and retained legacy record accessors. */
+/** Reconciliation run operations and retained legacy record accessors.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 public interface ReconciliationService {
     ReconciliationResponse create(CreateReconciliationRequest request);
 

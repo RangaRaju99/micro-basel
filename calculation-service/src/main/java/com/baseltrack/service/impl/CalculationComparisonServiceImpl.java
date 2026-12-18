@@ -13,6 +13,16 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashSet;
 import java.util.List;
 
+/**
+ * Implements calculation comparison business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class CalculationComparisonServiceImpl implements CalculationComparisonService {
     private final CalculationExecutionSupport execution;

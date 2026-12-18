@@ -12,7 +12,15 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Persists only BCrypt hashes and lifecycle metadata for one generated OTP. */
+/** Persists only BCrypt hashes and lifecycle metadata for one generated OTP.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity
 @Table(name = "user_access_codes", schema = "identity_schema")
 @AttributeOverride(name = "createdBy", column = @Column(name = "audit_created_by", length = 255))

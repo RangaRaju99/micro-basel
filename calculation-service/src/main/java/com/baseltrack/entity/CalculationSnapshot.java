@@ -1,4 +1,14 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
+/**
+ * Maps calculation snapshot persistence data to the calculation_schema schema. Table: calculation_snapshots. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="calculation_snapshots",schema="calculation_schema")
 @AttributeOverride(name="createdBy", column=@Column(name="audit_created_by", length=255))
 public class CalculationSnapshot extends BaseEntity {

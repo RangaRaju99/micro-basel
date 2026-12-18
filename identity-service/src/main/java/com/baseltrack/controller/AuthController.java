@@ -1,5 +1,15 @@
 package com.baseltrack.controller;
 import com.baseltrack.dto.request.*;import com.baseltrack.dto.response.*;import com.baseltrack.response.ApiResponse;import com.baseltrack.service.AuthService;import com.baseltrack.util.ResponseUtil;import jakarta.validation.Valid;import org.springframework.http.ResponseEntity;import org.springframework.web.bind.annotation.*;
+/**
+ * Exposes HTTP endpoints for authentication operations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController @RequestMapping("/api/auth") public class AuthController{private final AuthService service;public AuthController(AuthService s){service=s;}
  @PostMapping({"/login","/login/password"}) public ResponseEntity<ApiResponse<?>> login(@Valid @RequestBody LoginRequest r,@RequestHeader("X-Correlation-Id")String trace){return ResponseUtil.ok(new ApiResponse<>(true,"Login successful","LOGIN_SUCCESS",service.login(r,trace),null,200,null,null,trace));}
  @PostMapping("/logout") public ResponseEntity<ApiResponse<?>> logout(@Valid @RequestBody LogoutRequest r,@RequestHeader("X-Correlation-Id")String trace){return ResponseUtil.ok(new ApiResponse<>(true,"Logout successful","LOGOUT_SUCCESS",service.logout(r.sessionId(),trace),null,200,null,null,trace));}

@@ -12,7 +12,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/** Aggregates business exception workflow counts within authorized bank scope. */
+/** Aggregates business exception workflow counts within authorized bank scope.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class ExceptionDashboardServiceImpl implements ExceptionDashboardService {
     private final BusinessExceptionRecordRepository exceptions;

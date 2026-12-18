@@ -14,6 +14,16 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Provides persistence access for calculation run records.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface CalculationRunRepository extends JpaRepository<CalculationRun, Long> {
     @Query("""
             select run from CalculationRun run

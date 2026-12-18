@@ -1,4 +1,14 @@
 package com.baseltrack.entity; import jakarta.persistence.*;
+/**
+ * Maps validation rule persistence data to the reconciliation_schema schema. Table: validation_rules. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="validation_rules",schema="reconciliation_schema")
 public class ValidationRule extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

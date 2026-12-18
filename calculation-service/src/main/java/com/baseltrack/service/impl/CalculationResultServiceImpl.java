@@ -24,6 +24,16 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Implements calculation result business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class CalculationResultServiceImpl implements CalculationResultService {
     private static final Set<String> SORT_FIELDS = Set.of("id", "createdAt", "reportingPeriod", "status");

@@ -1,1 +1,11 @@
-package com.baseltrack.exception; public class InvalidPasswordException extends RuntimeException{public InvalidPasswordException(String m){super(m);}}
+package com.baseltrack.exception; /**
+ * Represents or handles invalid password exception failures.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Provides a consistent error type or response for the owning service.
+ */
+public class InvalidPasswordException extends RuntimeException{public InvalidPasswordException(String m){super(m);}}

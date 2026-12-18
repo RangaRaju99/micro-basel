@@ -1,5 +1,15 @@
 package com.baseltrack.util;
 
+/**
+ * Provides header behavior in the Regulatory Reporting & Workflow Service module.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Keeps header responsibilities within the Regulatory Reporting & Workflow Service boundary.
+ */
 public final class HeaderConstants {
     private HeaderConstants() {
     }

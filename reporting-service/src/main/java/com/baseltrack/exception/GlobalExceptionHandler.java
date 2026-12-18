@@ -10,6 +10,16 @@ import org.springframework.web.HttpRequestMethodNotSupportedException; import or
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException; import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException; import org.springframework.web.servlet.resource.NoResourceFoundException;
 import java.util.*;
+/**
+ * Represents or handles global exception failures.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Provides a consistent error type or response for the owning service.
+ */
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
@@ -41,5 +51,5 @@ public class GlobalExceptionHandler {
  @ExceptionHandler(DataAccessResourceFailureException.class) public ResponseEntity<ApiResponse<Void>> unavailable(DataAccessResourceFailureException e){return error("Required data service is temporarily unavailable","SERVICE_UNAVAILABLE",HttpStatus.SERVICE_UNAVAILABLE,null);}
  @ExceptionHandler(Exception.class) public ResponseEntity<ApiResponse<Void>> unexpected(Exception e){log.error("UNEXPECTED_FAILURE",e);return error("Something went wrong. Please try again later.","INTERNAL_SERVER_ERROR",HttpStatus.INTERNAL_SERVER_ERROR,null);}
  private static Map<String,String> fieldErrors(List<org.springframework.validation.FieldError> errors){Map<String,String> result=new LinkedHashMap<>();errors.forEach(e->result.putIfAbsent(e.getField(),e.getDefaultMessage()));return result;}
- private static ResponseEntity<ApiResponse<Void>> error(String message,String code,HttpStatus status,Map<String,String> errors){return ResponseUtil.error(message,code,status,errors);}
+ private ResponseEntity<ApiResponse<Void>> error(String message,String code,HttpStatus status,Map<String,String> errors){if(status==HttpStatus.UNAUTHORIZED||status==HttpStatus.FORBIDDEN||status==HttpStatus.CONFLICT)log.warn("REQUEST_REJECTED code={} status={}",code,status.value());else if(status.is4xxClientError())log.debug("REQUEST_REJECTED code={} status={}",code,status.value());return ResponseUtil.error(message,code,status,errors);}
 }

@@ -1,5 +1,15 @@
 package com.baseltrack.util;
 
+/**
+ * Provides header behavior in the Data Quality & Reconciliation Service module.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Keeps header responsibilities within the Data Quality & Reconciliation Service boundary.
+ */
 public final class HeaderConstants {
     private HeaderConstants() {
     }

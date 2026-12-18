@@ -9,6 +9,16 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
+/**
+ * Maps workflow assignment history persistence data to the reporting_schema schema. Table: workflow_assignment_history. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity
 @Table(name = "workflow_assignment_history", schema = "reporting_schema")
 public class WorkflowAssignmentHistory extends BaseEntity {

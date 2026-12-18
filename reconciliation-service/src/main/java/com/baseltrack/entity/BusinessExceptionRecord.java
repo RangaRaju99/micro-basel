@@ -1,4 +1,14 @@
 package com.baseltrack.entity; import jakarta.persistence.*; import java.time.Instant;
+/**
+ * Maps business exception record persistence data to the reconciliation_schema schema. Table: business_exception_records. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="business_exception_records",schema="reconciliation_schema")
 public class BusinessExceptionRecord extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

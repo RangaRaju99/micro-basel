@@ -1,5 +1,15 @@
 package com.baseltrack.util;
 
+/**
+ * Provides header behavior in the Basel IV Calculation Service module.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Keeps header responsibilities within the Basel IV Calculation Service boundary.
+ */
 public final class HeaderConstants {
     private HeaderConstants() {
     }

@@ -10,7 +10,15 @@ import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 
-/** Signs trusted gateway headers with a secret that is separate from JWT_SECRET. */
+/** Signs trusted gateway headers with a secret that is separate from JWT_SECRET.
+ *
+ * Module: API Gateway
+ *
+ * Module Owner(s): Not specified in the provided ownership matrix
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 public class InternalRequestSigner {
     private final SecretKey key;
 

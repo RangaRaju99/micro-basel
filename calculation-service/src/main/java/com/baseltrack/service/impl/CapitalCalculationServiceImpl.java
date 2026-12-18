@@ -8,6 +8,16 @@ import com.baseltrack.service.CapitalCalculationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Implements capital calculation business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class CapitalCalculationServiceImpl implements CapitalCalculationService {
     private final CalculationExecutionSupport execution;

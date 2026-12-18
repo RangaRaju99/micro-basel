@@ -1,5 +1,15 @@
 package com.baseltrack.util;
 import com.baseltrack.exception.*; import org.springframework.web.multipart.MultipartFile; import java.util.Set;
+/**
+ * Provides file behavior in the Query & Notification Service module.
+ *
+ * Module: Query & Notification Service
+ *
+ * Module Owner(s): Gowtham, Sankarrao, Subiksha
+ *
+ * Responsibilities:
+ * - Keeps file responsibilities within the Query & Notification Service boundary.
+ */
 public final class FileValidator {
  private static final long MAX_SIZE=25L*1024*1024; private static final Set<String> ALLOWED=Set.of("csv","xlsx","pdf","txt");
  private FileValidator(){}

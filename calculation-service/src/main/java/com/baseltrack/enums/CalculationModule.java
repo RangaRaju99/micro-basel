@@ -2,6 +2,16 @@ package com.baseltrack.enums;
 
 import java.util.Locale;
 
+/**
+ * Defines the supported calculation module values.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Constrains this state or option set to the declared values.
+ */
 public enum CalculationModule {
     RWA,
     CAPITAL,

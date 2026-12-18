@@ -10,6 +10,16 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+/**
+ * Implements calculation input validation business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class CalculationInputValidationServiceImpl implements CalculationInputValidationService {
     private final ReconciliationRiskInputProvider riskInputs;

@@ -1,5 +1,15 @@
 package com.baseltrack.util;
 
+/**
+ * Provides header behavior in the Configuration & Audit Service module.
+ *
+ * Module: Configuration & Audit Service
+ *
+ * Module Owner(s): Lakshmi
+ *
+ * Responsibilities:
+ * - Keeps header responsibilities within the Configuration & Audit Service boundary.
+ */
 public final class HeaderConstants {
     private HeaderConstants() {
     }

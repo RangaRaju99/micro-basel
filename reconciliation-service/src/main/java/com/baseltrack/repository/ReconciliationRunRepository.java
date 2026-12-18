@@ -10,7 +10,15 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Bank-scoped persistence queries for reconciliation runs and dashboard aggregates. */
+/** Bank-scoped persistence queries for reconciliation runs and dashboard aggregates.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface ReconciliationRunRepository extends JpaRepository<ReconciliationRun, Long> {
     @Query("""
             select run from ReconciliationRun run

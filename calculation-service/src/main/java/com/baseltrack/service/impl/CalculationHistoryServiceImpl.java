@@ -9,6 +9,16 @@ import com.baseltrack.service.CalculationHistoryService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Implements calculation history business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class CalculationHistoryServiceImpl implements CalculationHistoryService {
     private final CalculationExecutionSupport execution;

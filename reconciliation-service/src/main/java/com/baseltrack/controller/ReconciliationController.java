@@ -18,7 +18,15 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 
-/** Exposes typed reconciliation run execution and bank-scoped lookup operations. */
+/** Exposes typed reconciliation run execution and bank-scoped lookup operations.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController
 public class ReconciliationController {
     private final ReconciliationService service;

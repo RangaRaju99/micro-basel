@@ -3,7 +3,15 @@ package com.baseltrack.response;
 import java.time.Instant;
 import java.util.Map;
 
-/** Stable JSON envelope shared by all business API responses. */
+/** Stable JSON envelope shared by all business API responses.
+ *
+ * Module: Configuration & Audit Service
+ *
+ * Module Owner(s): Lakshmi
+ *
+ * Responsibilities:
+ * - Defines the data shape and validation boundary for this contract.
+ */
 public class ApiResponse<T> {
     private boolean success;
     private String message;

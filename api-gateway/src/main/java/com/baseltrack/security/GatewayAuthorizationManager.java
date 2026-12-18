@@ -14,6 +14,16 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Enforces gateway authorization manager security or request-boundary behavior.
+ *
+ * Module: API Gateway
+ *
+ * Module Owner(s): Not specified in the provided ownership matrix
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 @Component
 public class GatewayAuthorizationManager
         implements ReactiveAuthorizationManager<AuthorizationContext> {

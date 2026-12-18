@@ -20,6 +20,16 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.UUID;
 
+/**
+ * Configures feign runtime behavior and integrations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Declares the framework and integration components used by the module.
+ */
 @Configuration
 public class FeignConfig {
     private final InternalRequestSigner signer;

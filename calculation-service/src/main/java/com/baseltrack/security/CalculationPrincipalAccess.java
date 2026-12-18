@@ -6,6 +6,16 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
 
+/**
+ * Enforces calculation principal access security or request-boundary behavior.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 public final class CalculationPrincipalAccess {
     private CalculationPrincipalAccess() {}
 

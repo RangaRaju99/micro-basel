@@ -37,6 +37,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Configures development employee seeder runtime behavior and integrations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Declares the framework and integration components used by the module.
+ */
 @Component
 @Profile("local")
 @ConditionalOnProperty(name = "app.development.user-seed.enabled", havingValue = "true")
@@ -476,12 +486,42 @@ public class DevelopmentEmployeeSeeder implements ApplicationRunner {
         return email != null && email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     }
 
+        /**
+     * Configures employee role runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record EmployeeRole(String employeeId, String roleName) {
     }
 
+        /**
+     * Configures employee details runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record EmployeeDetails(String email, List<String> bankCodes) {
     }
 
+        /**
+     * Configures bank details runtime behavior and integrations.
+     *
+     * Module: Identity & Access Service
+     *
+     * Module Owner(s): Raju, Charan, Subiksha
+     *
+     * Responsibilities:
+     * - Declares the framework and integration components used by the module.
+     */
     private record BankDetails(String bankName, String country, String status) {
     }
 }

@@ -1,7 +1,6 @@
-FROM eclipse-temurin:21-jre-alpine
-RUN addgroup -S spring && adduser -S spring -G spring
+FROM docker.io/library/eclipse-temurin:17-jre
 WORKDIR /app
-COPY --chown=spring:spring notification-service/target/notification-service-1.0.0.jar app.jar
-USER spring:spring
-EXPOSE 9028
-ENTRYPOINT ["java","-XX:MaxRAMPercentage=75.0","-Djava.io.tmpdir=/tmp","-jar","/app/app.jar"]
+COPY notification-service/target/notification-service-1.0.0.jar /app/app.jar
+USER 10001:10001
+EXPOSE 8028
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

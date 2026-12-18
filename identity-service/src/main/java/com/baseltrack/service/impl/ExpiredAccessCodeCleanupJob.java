@@ -11,7 +11,15 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Removes expired unused OTP rows without deleting used or revoked audit metadata. */
+/** Removes expired unused OTP rows without deleting used or revoked audit metadata.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 @Component
 @Slf4j
 public class ExpiredAccessCodeCleanupJob {
@@ -30,11 +38,16 @@ public class ExpiredAccessCodeCleanupJob {
         MDC.put("jobId", jobId);
         MDC.put("employeeId", "SYSTEM");
         long startedAt = System.nanoTime();
-        log.info("SCHEDULED_JOB_STARTED job=expired-otp-cleanup");
+        log.debug("SCHEDULED_JOB_STARTED job=expired-otp-cleanup");
         try {
             int deleted = accessCodes.deleteExpiredUnused(Instant.now());
-            log.info("SCHEDULED_JOB_COMPLETED job=expired-otp-cleanup deleted={} durationMs={}",
-                    deleted, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+            if (deleted > 0) {
+                log.info("SCHEDULED_JOB_COMPLETED job=expired-otp-cleanup deleted={} durationMs={}",
+                        deleted, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+            } else {
+                log.debug("SCHEDULED_JOB_COMPLETED job=expired-otp-cleanup deleted=0 durationMs={}",
+                        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+            }
         } catch (RuntimeException exception) {
             log.error("SCHEDULED_JOB_FAILED job=expired-otp-cleanup", exception);
             throw exception;

@@ -8,7 +8,15 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Reads the exception-category values owned by the Reconciliation schema. */
+/** Reads the exception-category values owned by the Reconciliation schema.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class ExceptionMasterServiceImpl implements ExceptionMasterService {
     private final ExceptionCategoryRepository categories;

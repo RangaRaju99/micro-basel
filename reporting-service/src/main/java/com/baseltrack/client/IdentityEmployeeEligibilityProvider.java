@@ -8,6 +8,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
+/**
+ * Integrates with identity employee eligibility provider service operations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Encapsulates the outbound service contract and request behavior.
+ */
 @Component
 @Slf4j
 public class IdentityEmployeeEligibilityProvider {

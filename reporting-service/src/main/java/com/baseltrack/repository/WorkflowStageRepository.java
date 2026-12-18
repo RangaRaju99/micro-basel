@@ -9,6 +9,16 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
+/**
+ * Provides persistence access for workflow stage records.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface WorkflowStageRepository extends JpaRepository<WorkflowStage, Long> {
     List<WorkflowStage> findByWorkflowIdOrderBySequenceNumber(Long id);
 

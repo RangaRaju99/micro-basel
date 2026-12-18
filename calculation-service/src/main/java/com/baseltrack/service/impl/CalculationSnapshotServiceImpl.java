@@ -29,6 +29,16 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Implements calculation snapshot business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class CalculationSnapshotServiceImpl implements CalculationSnapshotService {
     private final CalculationExecutionSupport execution;

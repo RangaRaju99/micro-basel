@@ -1,5 +1,15 @@
 package com.baseltrack.controller;
 import com.baseltrack.dto.request.*;import com.baseltrack.response.ApiResponse;import com.baseltrack.service.UserService;import com.baseltrack.util.ResponseUtil;import jakarta.validation.Valid;import org.springframework.http.ResponseEntity;import org.springframework.web.bind.annotation.*;
+/**
+ * Exposes HTTP endpoints for user operations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController @RequestMapping("/api/users") public class UserController{private final UserService service;public UserController(UserService s){service=s;}
  @PostMapping public ResponseEntity<ApiResponse<?>> create(@Valid @RequestBody CreateUserRequest r,@RequestHeader("X-Correlation-Id")String trace){return ResponseUtil.success(new ApiResponse<>(true,"User created","USER_CREATED",service.create(r,trace),null,201,null,null,trace));}
  @PutMapping("/{userId}") public ResponseEntity<ApiResponse<?>> update(@PathVariable Long userId,@Valid @RequestBody UpdateUserRequest r,@RequestHeader("X-Correlation-Id")String trace){return ResponseUtil.ok(new ApiResponse<>(true,"User updated","USER_UPDATED",service.update(userId,r,trace),null,200,null,null,trace));}

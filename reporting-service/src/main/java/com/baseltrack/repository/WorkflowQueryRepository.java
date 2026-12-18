@@ -12,6 +12,16 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Provides persistence access for workflow query records.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface WorkflowQueryRepository extends JpaRepository<WorkflowQuery, Long> {
     List<WorkflowQuery> findByWorkflowIdOrderByCreatedAt(Long workflowId);
     List<WorkflowQuery> findByWorkflowIdAndReportVersionOrderByCreatedAt(Long workflowId, int reportVersion);

@@ -2,6 +2,16 @@ package com.baseltrack.service.impl;
 import com.baseltrack.dto.request.*;import com.baseltrack.dto.response.*;import com.baseltrack.entity.ModuleMaster;import com.baseltrack.enums.ModuleStatus;import com.baseltrack.exception.*;import com.baseltrack.mapper.ModuleMapper;import com.baseltrack.repository.*;import com.baseltrack.service.ModuleService;
 import org.springframework.data.domain.*;import org.springframework.security.access.prepost.PreAuthorize;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;
 import java.util.Set;
+/**
+ * Implements module business operations.
+ *
+ * Module: Configuration & Audit Service
+ *
+ * Module Owner(s): Lakshmi
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service @Transactional public class ModuleServiceImpl implements ModuleService{
  private final ModuleMasterRepository modules;private final SystemConfigurationRepository configurations;private final ModuleMapper mapper;
  public ModuleServiceImpl(ModuleMasterRepository m,SystemConfigurationRepository c,ModuleMapper mapper){modules=m;configurations=c;this.mapper=mapper;}

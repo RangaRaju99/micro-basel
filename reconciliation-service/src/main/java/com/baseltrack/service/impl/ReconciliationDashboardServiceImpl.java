@@ -11,7 +11,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/** Aggregates reconciliation dashboard counts in the database for authorized banks. */
+/** Aggregates reconciliation dashboard counts in the database for authorized banks.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class ReconciliationDashboardServiceImpl implements ReconciliationDashboardService {
     private final ReconciliationRunRepository runs;

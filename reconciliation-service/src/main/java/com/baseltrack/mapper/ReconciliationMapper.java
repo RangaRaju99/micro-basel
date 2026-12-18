@@ -8,7 +8,15 @@ import org.mapstruct.ReportingPolicy;
 
 import java.util.List;
 
-/** Maps run persistence records to reconciliation API responses. */
+/** Maps run persistence records to reconciliation API responses.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Centralizes conversion between domain and transport data.
+ */
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface ReconciliationMapper {
     @Mapping(target = "blockReason", expression =

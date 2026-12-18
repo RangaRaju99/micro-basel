@@ -3,6 +3,16 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
+/**
+ * Provides safe validation rule engine behavior in the Data Quality & Reconciliation Service module.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Keeps safe validation rule engine responsibilities within the Data Quality & Reconciliation Service boundary.
+ */
 @Component
 public class SafeValidationRuleEngine {
  private static final Pattern DEFINITION=Pattern.compile("(?i)^([A-Z][A-Z0-9_]{0,63})\\s+(NOT_NULL|GT|GTE|LT|LTE|EQ|REGEX|IN)(?:\\s+(.*))?$");

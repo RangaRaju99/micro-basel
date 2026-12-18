@@ -1,6 +1,16 @@
 package com.baseltrack.entity;
 import jakarta.persistence.*; import java.time.Instant;
-@Entity @Table(name="user_bank_access",schema="identity_schema",uniqueConstraints=@UniqueConstraint(columnNames={"user_id","bank_id"}))
+@Entity @Table(name="user_bank_access",schema="identity_schema",uniqueConstraints=@UniqueConstraint(columnNames={"user_id","bank_id"}/**
+ * Maps user bank access persistence data to the identity_schema schema. Table: user_bank_access. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
+))
 public class UserBankAccess extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;
  @Column(name="user_id",nullable=false) private Long userId;

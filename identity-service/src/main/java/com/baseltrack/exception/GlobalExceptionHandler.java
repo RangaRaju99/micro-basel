@@ -25,6 +25,16 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * Represents or handles global exception failures.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Provides a consistent error type or response for the owning service.
+ */
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
@@ -172,8 +182,14 @@ public class GlobalExceptionHandler {
         return result;
     }
 
-    private static ResponseEntity<ApiResponse<Void>> error(String message, String code,
+    private ResponseEntity<ApiResponse<Void>> error(String message, String code,
             HttpStatus status, Map<String, String> errors) {
+        if (status == HttpStatus.UNAUTHORIZED || status == HttpStatus.FORBIDDEN
+                || status == HttpStatus.CONFLICT) {
+            log.warn("REQUEST_REJECTED code={} status={}", code, status.value());
+        } else if (status.is4xxClientError()) {
+            log.debug("REQUEST_REJECTED code={} status={}", code, status.value());
+        }
         return ResponseUtil.error(message, code, status, errors);
     }
 }

@@ -2,6 +2,16 @@ package com.baseltrack.entity;
 
 import jakarta.persistence.*;
 
+/**
+ * Maps role permission persistence data to the identity_schema schema. Table: role_permissions. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity
 @Table(name = "role_permissions", schema = "identity_schema")
 @IdClass(RolePermissionId.class)

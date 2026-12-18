@@ -5,6 +5,16 @@ import org.springframework.core.io.Resource;
 import org.springframework.web.multipart.MultipartFile;
 import java.time.*;
 import java.util.*;
+/**
+ * Defines or coordinates ingestion business operations.
+ *
+ * Module: Data Ingestion Service
+ *
+ * Module Owner(s): Bhavya, Yogapriya
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 public interface IngestionService {
  SourceSystemResponse createSource(SourceSystemRequest r,List<Long> banks,String trace);
  SourceSystemResponse updateSource(Long id,SourceSystemUpdateRequest r,List<Long> banks,String trace);

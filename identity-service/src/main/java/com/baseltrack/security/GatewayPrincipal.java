@@ -3,6 +3,16 @@ package com.baseltrack.security;
 import java.io.Serializable;
 import java.util.List;
 
+/**
+ * Enforces gateway security or request-boundary behavior.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 public record GatewayPrincipal(
         String userId,
         String username,

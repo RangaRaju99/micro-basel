@@ -3,7 +3,15 @@ package com.baseltrack.entity;
 import jakarta.persistence.*;
 import java.time.Instant;
 
-/** Durable audit-oriented record for regulatory API actions owned by this service schema. */
+/** Durable audit-oriented record for regulatory API actions owned by this service schema.
+ *
+ * Module: Configuration & Audit Service
+ *
+ * Module Owner(s): Lakshmi
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity
 @Table(name = "regulatory_records")
 public class RegulatoryRecord extends BaseEntity {

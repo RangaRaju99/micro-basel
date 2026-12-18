@@ -10,7 +10,17 @@ import java.time.Instant;
         schema = "calculation_schema",
         uniqueConstraints = @UniqueConstraint(
                 name = "uq_calculation_batch_module",
-                columnNames = {"batch_id", "module_type"}))
+                columnNames = {"batch_id", "module_type"}                /**
+                 * Maps calculation batch module persistence data to the calculation_schema schema. Table: calculation_batch_modules. Database keys and indexes are managed by the service migrations.
+                 *
+                 * Module: Basel IV Calculation Service
+                 *
+                 * Module Owner(s): Naveen
+                 *
+                 * Responsibilities:
+                 * - Defines the persistent state and mapping owned by the service.
+                 */
+                ))
 public class CalculationBatchModule extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -13,6 +13,16 @@ import org.slf4j.MDC;
 import java.time.Instant;
 import java.time.LocalDate;
 
+/**
+ * Defines or coordinates calculation execution support business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 @Component
 public class CalculationExecutionSupport {
     public static final String ELIGIBILITY_BLOCKER =

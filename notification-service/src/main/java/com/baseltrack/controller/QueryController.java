@@ -2,6 +2,16 @@ package com.baseltrack.controller;
 import com.baseltrack.response.ApiResponse;import com.baseltrack.service.NotificationService;import com.baseltrack.util.ResponseUtil;
 import org.springframework.http.ResponseEntity;import org.springframework.web.bind.annotation.*;
 import java.util.*;
+/**
+ * Exposes HTTP endpoints for query operations.
+ *
+ * Module: Query & Notification Service
+ *
+ * Module Owner(s): Gowtham, Sankarrao, Subiksha
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController
 public class QueryController {
  private final NotificationService service;

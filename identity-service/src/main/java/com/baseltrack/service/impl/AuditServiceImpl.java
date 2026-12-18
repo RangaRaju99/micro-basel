@@ -4,6 +4,16 @@ import com.baseltrack.repository.AuditOutboxRepository;
 import com.baseltrack.service.AuditService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+/**
+ * Implements audit business operations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class AuditServiceImpl implements AuditService {
  private final AuditOutboxRepository repository;

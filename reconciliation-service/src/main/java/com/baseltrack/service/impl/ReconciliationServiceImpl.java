@@ -21,6 +21,7 @@ import com.baseltrack.repository.ReconciliationResultRepository;
 import com.baseltrack.repository.ReconciliationRunRepository;
 import com.baseltrack.service.ReconciliationService;
 import com.baseltrack.service.WorkflowAuditService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,9 +35,18 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Executes exact item comparisons and keeps runs blocked without approved dataset and policy sources. */
+/** Executes exact item comparisons and keeps runs blocked without approved dataset and policy sources.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 @Transactional
+@Slf4j
 public class ReconciliationServiceImpl implements ReconciliationService {
     private static final String BLOCK_REASON = "Approved matching policy and eligible dataset source are unavailable";
 
@@ -124,6 +134,8 @@ public class ReconciliationServiceImpl implements ReconciliationService {
 
         audit.record("RECONCILIATION", "CREATE_BLOCKED_RUN", actorId, new AuditPayload(
                 run.getId(), bankId, request.reportingPeriod(), request.sourceReference(), BLOCK_REASON));
+        log.info("RECONCILIATION_RUN_RECORDED runId={} bankId={} reportingPeriod={} items={} outcome=BLOCKED",
+                run.getId(), bankId, run.getReportingPeriod(), request.items().size());
         return new WorkflowResponses.ReconciliationEnvelope(
                 runMapper.toResponse(run),
                 resultMapper.toResponses(results.findByReconciliationRunIdOrderByIdAsc(run.getId())));
@@ -191,6 +203,16 @@ public class ReconciliationServiceImpl implements ReconciliationService {
                 page.isFirst(), page.isLast());
     }
 
+        /**
+     * Defines or coordinates audit payload business operations.
+     *
+     * Module: Data Quality & Reconciliation Service
+     *
+     * Module Owner(s): Yogapriya, Sathish
+     *
+     * Responsibilities:
+     * - Provides the service-level contract or workflow for this module.
+     */
     private record AuditPayload(
             Long runId, Long bankId, LocalDate reportingPeriod, String sourceReference, String blockReason) {
     }

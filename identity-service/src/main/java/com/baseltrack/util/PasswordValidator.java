@@ -4,6 +4,16 @@ import com.baseltrack.entity.PasswordPolicy;
 import com.baseltrack.exception.InvalidPasswordException;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * Provides password behavior in the Identity & Access Service module.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Keeps password responsibilities within the Identity & Access Service boundary.
+ */
 public final class PasswordValidator {
     private static final int BCRYPT_MAX_BYTES = 72;
 

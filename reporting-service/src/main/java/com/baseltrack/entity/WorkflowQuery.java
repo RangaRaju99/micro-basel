@@ -9,6 +9,16 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
+/**
+ * Maps workflow query persistence data to the reporting_schema schema. Table: workflow_queries. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity
 @Table(name = "workflow_queries", schema = "reporting_schema")
 public class WorkflowQuery extends BaseEntity {

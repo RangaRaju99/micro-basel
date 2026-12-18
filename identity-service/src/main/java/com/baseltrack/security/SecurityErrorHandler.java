@@ -2,6 +2,7 @@ package com.baseltrack.security;
 
 import com.baseltrack.response.ApiResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
@@ -14,7 +15,18 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
+/**
+ * Enforces security error security or request-boundary behavior.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 @Component
+@Slf4j
 public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
     private final ObjectMapper mapper;
 
@@ -23,6 +35,7 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException exception) throws IOException {
+        log.warn("AUTHENTICATION_REJECTED method={}", request.getMethod());
         write(response, request, HttpStatus.UNAUTHORIZED, "AUTHENTICATION_REQUIRED",
                 "Authentication is required");
     }
@@ -30,6 +43,7 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException exception) throws IOException {
+        log.warn("AUTHORIZATION_REJECTED method={}", request.getMethod());
         write(response, request, HttpStatus.FORBIDDEN, "ACCESS_DENIED",
                 "You do not have permission to access this resource");
     }

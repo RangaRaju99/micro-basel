@@ -3,6 +3,16 @@ package com.baseltrack.entity;
 import jakarta.persistence.*;
 import java.time.Instant;
 
+/**
+ * Maps user persistence data to the identity_schema schema. Table: users. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="users", schema="identity_schema")
 public class User extends BaseEntity {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

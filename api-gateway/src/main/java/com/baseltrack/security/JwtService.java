@@ -12,7 +12,15 @@ import javax.crypto.SecretKey;
 import java.util.Base64;
 import java.util.List;
 
-/** Validates access tokens using the shared HS256 signing secret. */
+/** Validates access tokens using the shared HS256 signing secret.
+ *
+ * Module: API Gateway
+ *
+ * Module Owner(s): Not specified in the provided ownership matrix
+ *
+ * Responsibilities:
+ * - Applies authentication, authorization, trusted-context, or request checks at this boundary.
+ */
 @Service
 public class JwtService {
     private final SecretKey key;

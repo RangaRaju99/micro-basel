@@ -19,6 +19,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Integrates with session verification service operations.
+ *
+ * Module: API Gateway
+ *
+ * Module Owner(s): Not specified in the provided ownership matrix
+ *
+ * Responsibilities:
+ * - Encapsulates the outbound service contract and request behavior.
+ */
 @Component
 @Slf4j
 public class SessionVerificationClient {

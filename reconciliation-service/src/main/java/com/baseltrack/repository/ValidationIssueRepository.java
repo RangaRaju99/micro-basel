@@ -7,7 +7,15 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
-/** Bank-scoped issue listing and aggregate queries through the source file. */
+/** Bank-scoped issue listing and aggregate queries through the source file.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface ValidationIssueRepository extends JpaRepository<ValidationIssue, Long> {
     @Query("""
             select issue from ValidationIssue issue

@@ -2,6 +2,16 @@ package com.baseltrack.controller;
 import com.baseltrack.dto.request.*;import com.baseltrack.response.ApiResponse;import com.baseltrack.service.AuditTrailService;import com.baseltrack.util.ResponseUtil;
 import jakarta.validation.Valid;import jakarta.validation.constraints.*;import org.springframework.http.ResponseEntity;import org.springframework.security.core.annotation.AuthenticationPrincipal;import org.springframework.web.bind.annotation.*;
 import java.time.Instant;
+/**
+ * Exposes HTTP endpoints for audit trail operations.
+ *
+ * Module: Configuration & Audit Service
+ *
+ * Module Owner(s): Lakshmi
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController @RequestMapping("/api/audit-trails")
 public class AuditTrailController{private final AuditTrailService service;public AuditTrailController(AuditTrailService s){service=s;}
  @PostMapping public ResponseEntity<ApiResponse<?>>create(@Valid @RequestBody AuditTrailRequest r,@RequestHeader(name="X-Correlation-Id",required=false)String trace,@RequestHeader(name="X-User-Id",required=false)String actor){Long id=null;try{id=actor==null?null:Long.valueOf(actor);}catch(NumberFormatException ignored){}return ResponseUtil.success(ApiResponse.ok("Audit trail created",trace,service.create(r,id,trace))); }

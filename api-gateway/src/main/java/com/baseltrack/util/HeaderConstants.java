@@ -1,5 +1,15 @@
 package com.baseltrack.util;
 
+/**
+ * Provides header behavior in the API Gateway module.
+ *
+ * Module: API Gateway
+ *
+ * Module Owner(s): Not specified in the provided ownership matrix
+ *
+ * Responsibilities:
+ * - Keeps header responsibilities within the API Gateway boundary.
+ */
 public final class HeaderConstants {
     private HeaderConstants() {
     }

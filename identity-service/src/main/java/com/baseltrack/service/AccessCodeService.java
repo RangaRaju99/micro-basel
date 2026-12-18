@@ -10,7 +10,15 @@ import com.baseltrack.dto.response.LoginResponse;
 import com.baseltrack.dto.response.PasswordResetAuthorizationResponse;
 import com.baseltrack.entity.AccessCodePurpose;
 
-/** Defines OTP management, authentication, and password-recovery operations. */
+/** Defines OTP management, authentication, and password-recovery operations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 public interface AccessCodeService {
     GeneratedAccessCodeBatchResponse generateBatch(GenerateAccessCodeBatchRequest request, String traceId);
     AccessCodeStatusResponse status(String employeeId, AccessCodePurpose purpose);

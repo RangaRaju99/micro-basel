@@ -8,6 +8,16 @@ import com.baseltrack.service.LiquidityCalculationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Implements liquidity calculation business operations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
 @Service
 public class LiquidityCalculationServiceImpl implements LiquidityCalculationService {
     private final CalculationExecutionSupport execution;

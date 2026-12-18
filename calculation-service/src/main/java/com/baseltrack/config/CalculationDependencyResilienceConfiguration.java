@@ -13,6 +13,16 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Duration;
 
+/**
+ * Configures calculation dependency resilience runtime behavior and integrations.
+ *
+ * Module: Basel IV Calculation Service
+ *
+ * Module Owner(s): Naveen
+ *
+ * Responsibilities:
+ * - Declares the framework and integration components used by the module.
+ */
 @Configuration
 @Slf4j
 public class CalculationDependencyResilienceConfiguration {

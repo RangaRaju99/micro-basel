@@ -2,6 +2,16 @@ package com.baseltrack.controller;
 import com.baseltrack.response.ApiResponse;import com.baseltrack.service.ReportService;import com.baseltrack.util.ResponseUtil;
 import org.springframework.http.ResponseEntity;import org.springframework.web.bind.annotation.*;
 import java.util.*;
+/**
+ * Exposes HTTP endpoints for workflow and reporting operations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Validates transport input and delegates business processing to the service layer.
+ */
 @RestController
 public class WorkflowAndReportingController {
  private final ReportService service;public WorkflowAndReportingController(ReportService s){service=s;}

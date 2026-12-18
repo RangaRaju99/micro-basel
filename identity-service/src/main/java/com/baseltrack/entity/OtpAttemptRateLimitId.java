@@ -3,7 +3,15 @@ package com.baseltrack.entity;
 import java.io.Serializable;
 import java.util.Objects;
 
-/** Composite key for one hashed identifier and OTP purpose. */
+/** Composite key for one hashed identifier and OTP purpose.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 public class OtpAttemptRateLimitId implements Serializable {
     private String subjectHash;
     private String purpose;

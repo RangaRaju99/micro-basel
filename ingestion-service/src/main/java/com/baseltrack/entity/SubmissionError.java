@@ -1,6 +1,16 @@
 package com.baseltrack.entity;
 import jakarta.persistence.*;
 import java.time.Instant;
+/**
+ * Maps submission error persistence data to the ingestion_schema schema. Table: submission_errors. Database keys and indexes are managed by the service migrations.
+ *
+ * Module: Data Ingestion Service
+ *
+ * Module Owner(s): Bhavya, Yogapriya
+ *
+ * Responsibilities:
+ * - Defines the persistent state and mapping owned by the service.
+ */
 @Entity @Table(name="submission_errors",schema="ingestion_schema")
 public class SubmissionError extends BaseEntity {
  @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id;

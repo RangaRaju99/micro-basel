@@ -9,6 +9,7 @@ import com.baseltrack.exception.ResourceNotFoundException;
 import com.baseltrack.client.IdentityEmployeeEligibilityProvider;
 import com.baseltrack.repository.*;
 import com.baseltrack.security.GatewayPrincipal;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -19,8 +20,19 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.*;
 
+/**
+ * Defines or coordinates report workflow business operations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 @Service
 @Transactional
+@Slf4j
 public class ReportWorkflowService {
     private static final List<String> ACTIVE_QUERY_STATUSES =
             List.of("OPEN", "ASSIGNED", "RESPONSE_SUBMITTED", "RESOLVED", "REOPENED");
@@ -86,6 +98,13 @@ public class ReportWorkflowService {
                 "queryHistory", queryHistory.findAllByBankId(bankId));
     }
 
+    /**
+     * Creates the fixed approval workflow and its stage assignments for a generated report version.
+     *
+     * @param report generated report whose version will be reviewed
+     * @param creatorId authenticated report creator
+     * @param traceId correlation identifier recorded with workflow history
+     */
     @PreAuthorize("hasAuthority('REPORT_GENERATE')")
     public void startForReportVersion(RegulatoryReport report, Long creatorId, String traceId) {
         Actor actor = actor();
@@ -130,8 +149,18 @@ public class ReportWorkflowService {
         }
         recordApproval(firstStage, creatorId, "USER", "REPORT_VERSION_CREATED", "CREATED",
                 report.getReportVersion(), traceId, "Fixed report workflow created for this report version");
+        log.info("REPORT_WORKFLOW_STARTED reportId={} reportVersion={} workflowId={} actorId={}",
+                report.getId(), report.getReportVersion(), workflow.getId(), creatorId);
     }
 
+    /**
+     * Supersedes any unfinished workflow for the preceding report version and
+     * creates the workflow for the current version.
+     *
+     * @param report newly generated report version
+     * @param versionCreatorId authenticated creator of the new version
+     * @param traceId correlation identifier recorded with workflow history
+     */
     public void supersedeAndStartNewVersion(
             RegulatoryReport report, Long versionCreatorId, String traceId) {
         Actor actor = actor();
@@ -151,6 +180,20 @@ public class ReportWorkflowService {
         startForReportVersion(report, versionCreatorId, traceId);
     }
 
+    /**
+     * Routes an authorized workflow request to the matching query, decision,
+     * assignment, or retrieval operation.
+     *
+     * @param method HTTP method
+     * @param path workflow request path
+     * @param variables path-variable values extracted by the controller
+     * @param body request payload, if present
+     * @param bankIds authenticated bank scope
+     * @param traceId correlation identifier for workflow history
+     * @return workflow operation result
+     * @throws InvalidRequestException when the path or method is unsupported
+     * @throws InvalidStateException when the requested transition is not allowed
+     */
     @PreAuthorize("@reportAuthorizationGuard.isAllowed(#p0, #p1, authentication)")
     public Map<String, Object> execute(
             String method,
@@ -217,6 +260,16 @@ public class ReportWorkflowService {
         throw new InvalidRequestException("Unsupported report workflow operation");
     }
 
+    /**
+     * Completes the internal report-submission stage after approvals and readiness
+     * checks; external regulatory filing remains blocked.
+     *
+     * @param reportId report identifier
+     * @param bankIds authenticated bank scope
+     * @param traceId correlation identifier recorded with submission history
+     * @return workflow and internal-submission status
+     * @throws InvalidStateException when the workflow or report is not ready for submission
+     */
     @PreAuthorize("hasAuthority('REPORT_SUBMIT')")
     public Map<String, Object> submitInternally(
             String reportId, List<Long> bankIds, String traceId) {
@@ -256,6 +309,8 @@ public class ReportWorkflowService {
         recordApproval(current, actor.userId(), "USER", "INTERNAL_SUBMISSION_EXECUTED", "INTERNALLY_SUBMITTED",
                 report.getReportVersion(), traceId,
                 "Internal submission only; external regulatory filing remains blocked");
+        log.info("REGULATORY_REPORT_SUBMITTED_INTERNALLY reportId={} reportVersion={} workflowId={} actorId={} externalFiling=BLOCKED",
+                report.getId(), report.getReportVersion(), workflow.getId(), actor.userId());
         return Map.of(
                 "workflow", workflow,
                 "stage", current,
@@ -307,6 +362,9 @@ public class ReportWorkflowService {
             report.setApprovalStatus("REJECTED");
 
             reports.save(report);
+            log.info("REPORT_WORKFLOW_DECISION_RECORDED outcome=REJECTED reportId={} reportVersion={} workflowId={} stageCode={} actorId={}",
+                    report.getId(), report.getReportVersion(), workflow.getId(), current.getStageCode(),
+                    actor.userId());
             return Map.of("workflow", workflow, "stage", current, "action", action);
         }
 
@@ -323,6 +381,9 @@ public class ReportWorkflowService {
             workflow.setCompletedAt(Instant.now());
             workflows.save(workflow);
         }
+        log.info("REPORT_WORKFLOW_DECISION_RECORDED outcome=APPROVED reportId={} reportVersion={} workflowId={} stageCode={} actorId={}",
+                report.getId(), report.getReportVersion(), workflow.getId(), current.getStageCode(),
+                actor.userId());
         return Map.of(
                 "workflow", workflow,
                 "stage", current,
@@ -377,6 +438,8 @@ public class ReportWorkflowService {
         history.setReportVersion(report.getReportVersion());
         history.setTraceId(traceId);
         assignmentHistory.save(history);
+        log.info("REPORT_WORKFLOW_STAGE_ASSIGNED workflowId={} reportVersion={} stageCode={} assignmentId={}",
+                workflow.getId(), report.getReportVersion(), current.getStageCode(), assignment.getId());
         return Map.of("assignment", assignment, "assignmentHistory", history);
     }
 
@@ -1047,6 +1110,16 @@ public class ReportWorkflowService {
         return text;
     }
 
+        /**
+     * Defines or coordinates actor business operations.
+     *
+     * Module: Regulatory Reporting & Workflow Service
+     *
+     * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+     *
+     * Responsibilities:
+     * - Provides the service-level contract or workflow for this module.
+     */
     private record Actor(long userId, GatewayPrincipal principal) {
     }
 }

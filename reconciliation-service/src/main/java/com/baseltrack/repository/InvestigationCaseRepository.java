@@ -11,7 +11,15 @@ import jakarta.persistence.LockModeType;
 
 import java.util.List;
 
-/** Bank-scoped investigation queries via the associated business exception. */
+/** Bank-scoped investigation queries via the associated business exception.
+ *
+ * Module: Data Quality & Reconciliation Service
+ *
+ * Module Owner(s): Yogapriya, Sathish
+ *
+ * Responsibilities:
+ * - Encapsulates database queries and persistence operations for service-owned records.
+ */
 public interface InvestigationCaseRepository extends JpaRepository<InvestigationCase, Long> {
     @Query("""
             select investigation from InvestigationCase investigation

@@ -6,6 +6,16 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Set;
 
+/**
+ * Provides file behavior in the Data Ingestion Service module.
+ *
+ * Module: Data Ingestion Service
+ *
+ * Module Owner(s): Bhavya, Yogapriya
+ *
+ * Responsibilities:
+ * - Keeps file responsibilities within the Data Ingestion Service boundary.
+ */
 public final class FileValidator {
     private static final long MAX_SIZE = 25L * 1024 * 1024;
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("csv", "xlsx", "xml", "json");

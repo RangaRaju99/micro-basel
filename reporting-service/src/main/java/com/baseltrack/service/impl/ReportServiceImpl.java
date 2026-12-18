@@ -15,7 +15,17 @@ import java.nio.file.*;
 import java.security.MessageDigest;
 import java.time.*;
 import java.util.*;
-@Service @Transactional
+/**
+ * Implements report business operations.
+ *
+ * Module: Regulatory Reporting & Workflow Service
+ *
+ * Module Owner(s): Sohail, Yuvan, Raju, Lakshmi
+ *
+ * Responsibilities:
+ * - Applies domain rules and coordinates persistence and dependent components.
+ */
+@Service @Transactional @lombok.extern.slf4j.Slf4j
 public class ReportServiceImpl implements ReportService {
  private final ReportRepository legacy;private final ReportRequestRepository requests;private final ReportTemplateRepository templates;
  private final ReportTemplateVersionRepository templateVersions;private final RegulatoryReportRepository reports;
@@ -81,7 +91,7 @@ public class ReportServiceImpl implements ReportService {
    Long requestId=b.containsKey("reportRequestId")?longValue(b,"reportRequestId"):null;
    if(requestId!=null)request(requestId.toString(),bank);
    RegulatoryReport r=new RegulatoryReport();r.setReportRequestId(requestId);r.setTemplateVersionId(templateVersionId);r.setBankId(bank);r.setReportingPeriod(LocalDate.parse(text(b,"reportingPeriod")));r.setGenerationStatus("BLOCKED");r.setApprovalStatus("PENDING");r.setSubmissionStatus("NOT_SUBMITTED");r.setReportVersion(1);r.setCreatedByUserId(creatorId);
-   r.setFileReference(null);r=reports.save(r);return Map.of("report",r,"generationStatus",r.getGenerationStatus(),"workflowStatus","NOT_STARTED","reason",snapshotEligibility.reason()+"; approved report renderer and template content are still required");
+   r.setFileReference(null);r=reports.save(r);log.warn("REPORT_GENERATION_BLOCKED reportId={} bankId={} templateVersionId={} reason=GENERATION_PIPELINE_UNAVAILABLE",r.getId(),bank,templateVersionId);return Map.of("report",r,"generationStatus",r.getGenerationStatus(),"workflowStatus","NOT_STARTED","reason",snapshotEligibility.reason()+"; approved report renderer and template content are still required");
   }
   if(path.endsWith("/regenerate")&&v.containsKey("reportId")){RegulatoryReport r=report(v.get("reportId"),bank);if(r.isArchived())throw new InvalidStateException("Archived report cannot be regenerated");throw new InvalidStateException("Report regeneration is blocked until verified upstream correction evidence and the approved calculation-to-report handoff are available");}
   if((path.endsWith("/approve")||path.endsWith("/reject"))&&v.containsKey("reportId"))throw new InvalidStateException("Direct report approval is disabled; use the assigned workflow stage");

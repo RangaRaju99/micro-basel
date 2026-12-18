@@ -1,5 +1,15 @@
 package com.baseltrack.util;
 
+/**
+ * Provides header behavior in the Query & Notification Service module.
+ *
+ * Module: Query & Notification Service
+ *
+ * Module Owner(s): Gowtham, Sankarrao, Subiksha
+ *
+ * Responsibilities:
+ * - Keeps header responsibilities within the Query & Notification Service boundary.
+ */
 public final class HeaderConstants {
     private HeaderConstants() {
     }

@@ -19,6 +19,16 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
+/**
+ * Defines or coordinates audit outbox dispatcher business operations.
+ *
+ * Module: Identity & Access Service
+ *
+ * Module Owner(s): Raju, Charan, Subiksha
+ *
+ * Responsibilities:
+ * - Provides the service-level contract or workflow for this module.
+ */
 @Component
 @Slf4j
 public class AuditOutboxDispatcher {
@@ -41,7 +51,7 @@ public class AuditOutboxDispatcher {
   int processed = 0;
   int delivered = 0;
   int failed = 0;
-  log.info("SCHEDULED_JOB_STARTED job=audit-outbox");
+  log.debug("SCHEDULED_JOB_STARTED job=audit-outbox");
   try {
    List<AuditOutbox> events = repository.findTop50ByStatusInAndNextAttemptAtLessThanEqual(
            List.of("PENDING", "RETRY_PENDING"), Instant.now());
@@ -81,8 +91,13 @@ public class AuditOutboxDispatcher {
              event.getEventId(), exception.getClass().getSimpleName());
     }
    }
-   log.info("SCHEDULED_JOB_COMPLETED job=audit-outbox processed={} delivered={} failed={} durationMs={}",
-           processed, delivered, failed, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+   if (processed > 0) {
+    log.info("SCHEDULED_JOB_COMPLETED job=audit-outbox processed={} delivered={} failed={} durationMs={}",
+            processed, delivered, failed, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+   } else {
+    log.debug("SCHEDULED_JOB_COMPLETED job=audit-outbox processed=0 durationMs={}",
+            TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
+   }
   } catch (RuntimeException exception) {
    log.error("SCHEDULED_JOB_FAILED job=audit-outbox processed={} delivered={} failed={}",
            processed, delivered, failed, exception);

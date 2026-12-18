@@ -10,6 +10,16 @@ import org.slf4j.MDC;
 import java.io.IOException;
 import java.net.URI;
 
+/**
+ * Configures safe feign logging capability runtime behavior and integrations.
+ *
+ * Module: Data Ingestion Service
+ *
+ * Module Owner(s): Bhavya, Yogapriya
+ *
+ * Responsibilities:
+ * - Declares the framework and integration components used by the module.
+ */
 @Slf4j
 public final class SafeFeignLoggingCapability implements Capability {
     private final String caller;
@@ -32,11 +42,14 @@ public final class SafeFeignLoggingCapability implements Capability {
         try {
             Response response = delegate.execute(request, options);
             long durationMs = (System.nanoTime() - startedAt) / 1_000_000;
-            if (response.status() >= 400) {
+            if (response.status() >= 500) {
                 log.warn("FEIGN_CALL_FAILED caller={} target={} method={} path={} status={} durationMs={} traceId={}",
                         caller, target, request.httpMethod(), path, response.status(), durationMs, traceId);
+            } else if (response.status() >= 400) {
+                log.debug("FEIGN_CALL_REJECTED caller={} target={} method={} path={} status={} durationMs={} traceId={}",
+                        caller, target, request.httpMethod(), path, response.status(), durationMs, traceId);
             } else {
-                log.info("FEIGN_CALL_COMPLETED caller={} target={} method={} path={} status={} durationMs={} traceId={}",
+                log.debug("FEIGN_CALL_COMPLETED caller={} target={} method={} path={} status={} durationMs={} traceId={}",
                         caller, target, request.httpMethod(), path, response.status(), durationMs, traceId);
             }
             return response;
